@@ -625,6 +625,13 @@
       .qwen-head .acc-title{ flex:1; font-weight:700; font-size:14px; }
       .qwen-box .qdl-bar{ margin-top:8px; }
       .qwen-box .qdl-meta{ margin-top:6px; font-weight:600; }
+      /* Menu hapus model Farvis AI: blok tersendiri di bawah tombol muat,
+         tombol merah selebar kartu supaya gampang ditemukan. */
+      .qwen-delete{ margin-top:12px; border-top:1px dashed rgba(255,93,93,.35); padding-top:11px; }
+      .qwen-del-btn{ display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:44px; padding:10px 14px; border-radius:12px; border:1px solid rgba(255,93,93,.65); background:rgba(255,93,93,.10); color:#ff8a8a; font-size:13.5px; font-weight:700; cursor:pointer; }
+      .qwen-del-btn svg{ width:17px; height:17px; flex:none; }
+      .qwen-del-btn:hover{ background:rgba(255,93,93,.18); }
+      .qwen-del-hint{ margin:7px 2px 0; font-size:12px; line-height:1.5; color:var(--ink3); }
       .chips{ display:flex; gap:8px; flex-wrap:wrap; margin:14px 2px 0; }
       .chip{ border:1px solid var(--line); background:var(--surface); border-radius:999px; padding:8px 14px; font-size:14px; color:var(--ink2); min-height:38px; }
       .chip:hover{ border-color:var(--blue); color:var(--blue); }
@@ -940,7 +947,13 @@
                 <div class="qdl-meta" id="qwenMeta" style="display:none"></div>
                 <div class="api-btn-row">
                   <button class="row-btn" id="btnQwenLoad" type="button">Unduh &amp; aktifkan Farvis AI</button>
-                  <button class="row-btn" id="btnQwenDelete" type="button" style="display:none">Hapus model dari browser</button>
+                </div>
+                <div class="qwen-delete" id="qwenDeleteWrap" style="display:none">
+                  <button class="qwen-del-btn" id="btnQwenDelete" type="button">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+                    <span>Hapus model Farvis AI dari browser</span>
+                  </button>
+                  <p class="qwen-del-hint">Menghapus model membebaskan ruang ±2 GB di browser ini dan statusnya kembali ke &quot;Belum diunduh&quot;. Model bisa diunduh lagi kapan saja lewat tombol di atas.</p>
                 </div>
               </div>
               <p class="usage-note">Kunci tersimpan di browser ini, hanya dikirim ke penyedia model yang sedang aktif saat membuat aplikasi. Model otomatis pindah begitu kunci ditempel.</p>
@@ -1478,6 +1491,7 @@
     var autoSaveTimer = null;
     var lastSaveBadgeAt = 0;
     var pendingDeleteId = null;
+    var pendingModelDelete = false;
     var soundOn = true;
     try { soundOn = localStorage.getItem(SOUND_STORAGE) !== 'off'; } catch(e) { soundOn = true; }
     function storageGet(k){ try { return localStorage.getItem(k); } catch(e) { return null; } }
@@ -1932,11 +1946,28 @@
       projects.forEach(function(p){ if(p.id === id) target = p; });
       if(!target) return;
       pendingDeleteId = id;
+      pendingModelDelete = false;
+      $('confirmTitle').textContent = 'Hapus proyek?';
       $('confirmText').textContent = 'Yakin hapus proyek "' + target.name + '"? Semua versi dan riwayat chat proyek ini akan hilang dari penyimpanan browser.';
       $('confirmModal').style.display = 'flex';
     }
-    function closeConfirm(){ pendingDeleteId = null; $('confirmModal').style.display = 'none'; }
+    /* Konfirmasi hapus model Farvis AI — memakai modal konfirmasi yang
+       sama dengan hapus proyek, dibedakan lewat flag pendingModelDelete. */
+    function requestDeleteQwenModel(){
+      pendingDeleteId = null;
+      pendingModelDelete = true;
+      $('confirmTitle').textContent = 'Hapus model Farvis AI?';
+      $('confirmText').textContent = 'Model Farvis AI (±2 GB) akan dihapus dari penyimpanan browser ini dan statusnya kembali ke "Belum diunduh" — ruang browser jadi lebih lega. Model bisa diunduh lagi kapan saja bila Bos memilihnya lagi.';
+      $('confirmModal').style.display = 'flex';
+    }
+    function closeConfirm(){ pendingDeleteId = null; pendingModelDelete = false; $('confirmModal').style.display = 'none'; }
     function confirmDeleteProject(){
+      if(pendingModelDelete){
+        pendingModelDelete = false;
+        closeConfirm();
+        qwenDeleteModel();
+        return;
+      }
       var id = pendingDeleteId;
       closeConfirm();
       if(!id) return;
@@ -3193,7 +3224,7 @@
           : (qwenCachedFlag() ? 'Memuat Farvis AI dari browser…' : 'Mengunduh otak lokal Farvis AI…');
       }
       var st = $('qwenStatus'), bar = $('qwenBar'), fill = $('qwenBarFill'), meta = $('qwenMeta'), short = $('qwenShortStatus');
-      var loadBtn = $('btnQwenLoad'), delBtn = $('btnQwenDelete');
+      var loadBtn = $('btnQwenLoad'), delWrap = $('qwenDeleteWrap');
       if(short) short.textContent = qwenState === 'ready' ? 'Siap · bisa offline'
         : (qwenState === 'loading' ? 'Mengunduh ' + pct + '%'
         : (qwenState === 'error' ? 'Gagal dimuat'
@@ -3217,7 +3248,7 @@
           : (qwenCachedFlag() ? 'Muat Farvis AI' : 'Unduh & aktifkan Farvis AI'));
         loadBtn.disabled = qwenState === 'loading' || qwenState === 'ready' || !qwenWebGPUOk();
       }
-      if(delBtn) delBtn.style.display = (qwenCachedFlag() || qwenState === 'ready') ? '' : 'none';
+      if(delWrap) delWrap.style.display = ((qwenCachedFlag() || qwenState === 'ready') && qwenState !== 'loading') ? '' : 'none';
       var badge = $('engineBadge');
       if(badge && $('modelSelect') && $('modelSelect').value === QWEN_MODEL){
         if(qwenState === 'loading') badge.textContent = 'Mesin aktif: Farvis AI — mengunduh ' + pct + '%';
@@ -3381,14 +3412,23 @@
         storageDel(QWEN_READY_STORAGE);
         qwenRenderStatus();
         updateEngineBadge();
-        toast('Model Farvis AI dihapus dari browser ini — akan diunduh lagi bila dipilih');
+        toast('Model Farvis AI dihapus dari browser ini — ±2 GB bebas, akan diunduh lagi bila dipilih');
       };
-      qwenLoadLib().then(function(webllm){
-        if(webllm && typeof webllm.deleteModelAllInfoInCache === 'function'){
-          return webllm.deleteModelAllInfoInCache(QWEN_MLC_ID);
-        }
-        return null;
-      }).then(done, done);
+      var proceed = function(){
+        qwenLoadLib().then(function(webllm){
+          if(webllm && typeof webllm.deleteModelAllInfoInCache === 'function'){
+            return webllm.deleteModelAllInfoInCache(QWEN_MLC_ID);
+          }
+          return null;
+        }).then(done, done);
+      };
+      /* Kalau mesin sedang aktif, matikan dulu dari GPU sebelum cache
+         modelnya dihapus, supaya tidak ada sisa proses yang jalan. */
+      if(qwenEngine && typeof qwenEngine.unload === 'function'){
+        try { qwenEngine.unload().then(proceed, proceed); } catch(e) { proceed(); }
+      } else {
+        proceed();
+      }
     }
 
     function handleSend(){
@@ -4235,7 +4275,7 @@
       });
     });
     var qwenDelBtn = $('btnQwenDelete');
-    if(qwenDelBtn) qwenDelBtn.addEventListener('click', qwenDeleteModel);
+    if(qwenDelBtn) qwenDelBtn.addEventListener('click', requestDeleteQwenModel);
     $('modelSelect').addEventListener('change', function(){
       updateEngineBadge(); renderUsage(); renderKieUsage(); refreshApiAlert(); scheduleAutoSave();
       /* Farvis AI dipilih → unduhan otomatis langsung dimulai. */
