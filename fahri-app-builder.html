@@ -23,6 +23,7 @@
         }
       }
       html,body{ margin:0; padding:0; }
+      body{ overflow-x:clip; }
       body{
         font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
         background:var(--bg); color:var(--ink); -webkit-font-smoothing:antialiased;
@@ -101,20 +102,26 @@
       .act-btn.blue{ color:var(--blue); }
       .act-btn:hover{ text-decoration:underline; }
       .stage{
-        padding:20px 10px 26px; display:flex; justify-content:center;
+        padding:20px 10px 26px; display:flex; justify-content:center; overflow:hidden;
         background:
           radial-gradient(circle at 50% 0%, var(--surface2), transparent 70%);
       }
+      /* Bungkus stage tidak boleh lebih lebar dari stage itu sendiri —
+         frame selalu di tengah dan utuh di dalam panel. */
+      .stage > div{ max-width:100%; display:flex; flex-direction:column; align-items:center; }
 
       /* ---------- Phone frame ---------- */
+      /* Lebar frame = --phone-w yang dihitung fitPhone() dari ruang yang
+         benar-benar tersedia di layar; min(...,100%) adalah pengaman
+         terakhir supaya frame tidak pernah melebar keluar panel. */
       .phone{
-        width:min(var(--phone-w), 92vw); background:#0a0a0c; border-radius:52px; padding:11px;
+        width:min(var(--phone-w), 100%); max-width:100%; background:#0a0a0c; border-radius:52px; padding:11px;
         box-shadow:0 30px 60px rgba(10,14,24,.35), 0 4px 14px rgba(10,14,24,.25), inset 0 0 0 2px #2c2c30;
         position:relative; flex:none;
       }
-      .phone-screen{ border-radius:42px; overflow:hidden; background:#fff; position:relative; height:var(--phone-h); }
+      .phone-screen{ border-radius:42px; overflow:hidden; background:#fff; position:relative; height:var(--phone-h); max-height:100%; }
       .phone-notch{
-        position:absolute; top:10px; left:50%; transform:translateX(-50%); width:110px; height:26px;
+        position:absolute; top:10px; left:50%; transform:translateX(-50%); width:min(110px, 42%); height:26px;
         background:#0a0a0c; border-radius:999px; z-index:5; pointer-events:none;
       }
       .phone iframe{ width:100%; height:100%; border:0; display:block; background:#fff; }
@@ -490,7 +497,7 @@
               </button>
             </div>
           </div>
-          <div class="stage">
+          <div class="stage" id="previewStage">
             <div>
               <div class="phone frame-island" id="phoneFrame">
                 <div class="phone-screen">
@@ -509,6 +516,27 @@
     <style>
       .view{ display:none; }
       .view.active{ display:block; }
+      /* ---------- Chat: layout sepenuh layar mengikuti tinggi HP ----------
+         Tab Chat = kolom fleksibel setinggi layar yang terlihat:
+         header obrolan rapat di atas (di bawah topbar), area pesan
+         mengisi SEMUA ruang sisa di tengah (bisa di-scroll sendiri),
+         dan composer menempel di bawah — tepat di atas bar tab.
+         --app-vh / --topbar-h / --tabbar-h diukur asli oleh fitLayout()
+         di script utama, jadi tidak ada lagi ruang kosong besar di
+         bawah composer seperti sebelumnya. */
+      #view-chat.active{
+        display:flex; flex-direction:column;
+        height:calc(var(--app-vh, 100dvh) - var(--topbar-h, 57px) - var(--tabbar-h, 58px));
+      }
+      /* min-height menjaga tinggi dokumen = tinggi layar penuh: strip
+         kosong setinggi tabbar di bawah composer tertutup bar tab fixed,
+         jadi composer tampak menempel tepat di atas bar tab dan bar tab
+         sendiri tetap di dalam area halaman (tidak terpotong). */
+      body.on-chat .wrap{ padding-bottom:0; min-height:calc(var(--app-vh, 100dvh) - var(--topbar-h, 57px)); }
+      #view-chat .chat-head{ flex:none; margin:8px 2px 8px; }
+      #view-chat .chat-panel{ flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+      #view-chat .composer{ flex:none; margin-top:10px; }
+      #view-chat .composer textarea{ max-height:34vh; }
       /* ---------- Chat ---------- */
       .chat-head{ display:flex; align-items:center; gap:10px; margin:14px 2px 9px; flex-wrap:wrap; }
       .plat-pill{ display:inline-flex; align-items:center; gap:7px; border:1px solid var(--line); background:var(--surface); border-radius:999px; padding:5px 11px; font-size:12.5px; font-weight:600; }
@@ -583,7 +611,7 @@
       }
       @keyframes devShine{ to{ background-position:200% center; } }
       @media (prefers-reduced-motion: reduce){ .drawer-credit span{ animation:none; } }
-      /* ---------- Otak lokal Qwen Coder 3B: progres unduhan model ---------- */
+      /* ---------- Otak lokal Farvis AI: progres unduhan model ---------- */
       .qdl-live{ margin-top:10px; border:1px solid var(--line); border-radius:12px; padding:10px 11px; background:rgba(2,6,18,.30); text-align:left; }
       .qdl-title{ font-size:13px; font-weight:700; color:var(--ink); margin-bottom:8px; }
       .qdl-bar{ height:10px; border-radius:99px; background:rgba(120,150,220,.20); overflow:hidden; }
@@ -733,7 +761,7 @@
                 <option value="gemini-3.5-flash-lite">Gemini Flash-Lite</option>
                 <option value="gemini-3.8-flash">Gemini 3.8 Flash</option>
                 <option value="kie-gpt-6-2-sol">GPT-6.2 Sol</option>
-                <option value="qwen-coder-3b">Qwen Coder 3B · lokal (±2 GB)</option>
+                <option value="qwen-coder-3b">Farvis AI · lokal (±2 GB)</option>
               </select>
             </label>
             <span style="flex:1"></span>
@@ -904,14 +932,14 @@
               </div>
               <div class="qwen-box" id="qwenBox">
                 <div class="qwen-head">
-                  <span class="acc-title">Otak Lokal — Qwen Coder 3B</span>
+                  <span class="acc-title">Otak Lokal — Farvis AI</span>
                   <span class="acc-short" id="qwenShortStatus">Belum diunduh</span>
                 </div>
                 <div class="api-status" id="qwenStatus">Model AI lokal ±2 GB yang jalan di browser ini. Diunduh otomatis sekali saat pertama dipilih, lalu bisa dipakai offline.</div>
                 <div class="qdl-bar" id="qwenBar" style="display:none"><div class="qdl-fill" id="qwenBarFill"></div></div>
                 <div class="qdl-meta" id="qwenMeta" style="display:none"></div>
                 <div class="api-btn-row">
-                  <button class="row-btn" id="btnQwenLoad" type="button">Unduh &amp; aktifkan Qwen Coder 3B</button>
+                  <button class="row-btn" id="btnQwenLoad" type="button">Unduh &amp; aktifkan Farvis AI</button>
                   <button class="row-btn" id="btnQwenDelete" type="button" style="display:none">Hapus model dari browser</button>
                 </div>
               </div>
@@ -1433,7 +1461,7 @@
     var KIE_KEY_STORAGE = 'farvis-ai-kie-key';
     var KIE_MODEL = 'kie-gpt-6-2-sol';
     var KIE_API_MODEL = 'gpt-6-2-sol';
-    /* Qwen Coder 3B — otak lokal yang jalan di browser (WebGPU). Nilai
+    /* Farvis AI — otak lokal yang jalan di browser (WebGPU). Nilai
        pemilih modelnya 'qwen-coder-3b'; model MLC yang diunduh otomatis
        adalah Qwen2.5-Coder-3B-Instruct q4f16 (±2 GB). */
     var QWEN_MODEL = 'qwen-coder-3b';
@@ -1553,6 +1581,14 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
       if(name === 'code') renderCode();
       if(name === 'files') renderFiles();
+      /* Kelas on-chat mematikan padding bawah .wrap khusus tab Chat,
+         supaya composer benar-benar menempel di atas bar tab. */
+      document.body.classList.toggle('on-chat', name === 'chat');
+      fitLayout();
+      if(name === 'chat') setTimeout(fitLayout, 60);
+      /* Ukur ulang frame SETELAH view Preview tampil (saat sembunyi,
+         tinggi bar alat terbaca 0 dan frame bisa kembali terlalu besar). */
+      if(name === 'preview'){ fitPhone(); setTimeout(fitPhone, 60); }
     }
 
     function setBusy(b, label){
@@ -1565,19 +1601,58 @@
     }
 
     /* ---------- Preview ---------- */
-    /* Ukuran bingkai HP: lebar & tinggi selalu diskalakan bersama dari
-       ukuran perangkat yang dipilih, jadi proporsinya tetap seperti HP
-       asli dan seluruh bingkai muat di layar (tidak melebar penuh /
-       kepotong seperti sebelumnya). */
+    /* Ukuran bingkai perangkat SELALU pas layar: lebar dan tinggi
+       diskalakan bersama (proporsi perangkat asli tetap) berdasarkan
+       ruang yang benar-benar tersedia — lebar stage diukur langsung,
+       tinggi = tinggi viewport dikurangi tinggi asli topbar, bar alat
+       pratinjau, judul seksi, dan tabbar bawah. Hasilnya seluruh frame
+       (bezel + layar + dudukan desktop) terlihat utuh di layar HP kecil
+       maupun besar: tidak nge-zoom, tidak terpotong kanan/bawah, tidak
+       overflow. Perhitungan lama (innerWidth-28 / innerHeight-200)
+       meremehkan tinggi bar alat yang membungkus beberapa baris di HP,
+       jadi frame tampil terlalu besar dan kepotong — itu yang diganti. */
     var deviceW = 393, deviceH = 852;
+    /* Ukur tinggi asli topbar, bar tab, dan viewport yang terlihat, lalu
+       simpan sebagai variabel CSS — dipakai layout sepenuh-layar tab
+       Chat (dan fitPhone) supaya pas di semua ukuran HP. */
+    function fitLayout(){
+      var tb = document.querySelector('.topbar');
+      var tab = document.querySelector('.tabbar');
+      if(tb && tb.getBoundingClientRect().height) document.documentElement.style.setProperty('--topbar-h', Math.round(tb.getBoundingClientRect().height) + 'px');
+      if(tab && tab.getBoundingClientRect().height) document.documentElement.style.setProperty('--tabbar-h', Math.round(tab.getBoundingClientRect().height) + 'px');
+      var vh = window.innerHeight;
+      if(window.visualViewport && window.visualViewport.height) vh = Math.min(vh, window.visualViewport.height);
+      if(vh > 0) document.documentElement.style.setProperty('--app-vh', Math.round(vh) + 'px');
+    }
     function fitPhone(){
-      var availW = Math.min(window.innerWidth - 28, 560);
-      var availH = window.innerHeight - 200;
-      if(availW < 240) availW = 240;
-      if(availH < 360) availH = 360;
-      var scale = Math.min(1, availW / deviceW, availH / deviceH);
-      if(!(scale > 0)) scale = 1;
-      document.documentElement.style.setProperty('--phone-w', Math.round(deviceW * scale) + 'px');
+      var frame = $('phoneFrame');
+      var stage = $('previewStage');
+      /* Bezel (padding frame) per bentuk — px tetap, tidak ikut skala. */
+      var cls = frame ? frame.className : '';
+      var chromeW = 22, chromeH = 22, extraH = 0;
+      if(/frame-se/.test(cls)){ chromeW = 24; chromeH = 108; }
+      else if(/frame-tablet/.test(cls)){ chromeW = 26; chromeH = 26; }
+      else if(/frame-desktop/.test(cls)){ chromeW = 26; chromeH = 43; extraH = 54; }
+      /* Lebar tersedia: lebar asli stage dikurangi padding sisinya. */
+      var availW = (stage && stage.clientWidth > 0) ? stage.clientWidth - 20 : window.innerWidth - 48;
+      /* Tinggi tersedia: viewport dikurangi UI yang berbagi layar pertama. */
+      function heightOf(sel){
+        var el = document.querySelector(sel);
+        if(!el) return 0;
+        var r = el.getBoundingClientRect();
+        return r && r.height ? r.height : 0;
+      }
+      var toolsH = heightOf('#view-preview .panel-tools');
+      var headH = heightOf('#view-preview .sec-head');
+      var overhead = heightOf('.topbar') + heightOf('.tabbar') + toolsH + headH;
+      if(toolsH === 0) overhead += 290; /* view Preview sedang sembunyi: perkiraan tinggi bar alat + judul di HP */
+      overhead += 46 + 36 + 26; /* padding stage + catatan pratinjau + margin/border pengaman */
+      var availH = window.innerHeight - overhead;
+      if(availW < 200) availW = 200;
+      if(availH < 260) availH = 260;
+      var scale = Math.min(1, (availW - chromeW) / deviceW, (availH - chromeH - extraH) / deviceH);
+      if(!(scale > 0.1)) scale = 0.1;
+      document.documentElement.style.setProperty('--phone-w', Math.round(deviceW * scale + chromeW) + 'px');
       document.documentElement.style.setProperty('--phone-h', Math.round(deviceH * scale) + 'px');
     }
     function renderPreview(){ if(!versions.length) return; $('previewFrame').srcdoc = currentCode(); }
@@ -1664,20 +1739,20 @@
       }
       if(model === QWEN_MODEL){
         if(qwenIsReady()){
-          badge.textContent = 'Mesin aktif: Qwen Coder 3B (lokal)';
-          if(drawerTag) drawerTag.textContent = 'lokal · Qwen aktif';
+          badge.textContent = 'Mesin aktif: Farvis AI (lokal)';
+          if(drawerTag) drawerTag.textContent = 'lokal · Farvis AI aktif';
         } else if(qwenState === 'loading'){
-          badge.textContent = 'Mesin aktif: Qwen Coder 3B — mengunduh ' + (qwenProgress.pct || 0) + '%';
+          badge.textContent = 'Mesin aktif: Farvis AI — mengunduh ' + (qwenProgress.pct || 0) + '%';
           if(drawerTag) drawerTag.textContent = 'lokal · mengunduh';
         } else if(qwenCachedFlag()){
-          badge.textContent = 'Mesin aktif: Qwen Coder 3B (lokal) — terunduh di browser';
+          badge.textContent = 'Mesin aktif: Farvis AI (lokal) — terunduh di browser';
           if(drawerTag) drawerTag.textContent = 'lokal · terunduh';
         } else {
-          badge.textContent = 'Mesin aktif: Qwen Coder 3B — belum diunduh';
+          badge.textContent = 'Mesin aktif: Farvis AI — belum diunduh';
           if(drawerTag) drawerTag.textContent = 'lokal · belum diunduh';
         }
         status.textContent = key.length > 10
-          ? 'Kunci API Gemini tersimpan di browser ini (tidak dipakai — model aktif Qwen Coder 3B).'
+          ? 'Kunci API Gemini tersimpan di browser ini (tidak dipakai — model aktif Farvis AI).'
           : 'Kunci API Gemini belum disimpan.';
         status.className = 'api-status';
         return;
@@ -2548,7 +2623,7 @@
       var kieMode = $('modelSelect') && $('modelSelect').value === KIE_MODEL;
       var qwenMode = $('modelSelect') && $('modelSelect').value === QWEN_MODEL;
       if(qwenMode){
-        /* Qwen Coder 3B tidak butuh kunci API — tidak ada notifikasi kunci. */
+        /* Farvis AI tidak butuh kunci API — tidak ada notifikasi kunci. */
         state = '';
       }
       else if(kieMode){
@@ -2625,7 +2700,7 @@
         if(nm) return '<p>Aplikasi yang terakhir aktif: <b>' + escHtml(nm) + '</b>' + (currentVer() ? ' (versi v' + currentVer().v + ')' : '') + '. Tes di tab <b>Preview</b>, lihat kode di <b>Code</b>, unduh di <b>Files</b>. Mau diubah? Tulis saja perubahannya, misalnya "ganti warna jadi biru" atau "ganti nama jadi ' + escHtml(nm) + ' Pro".</p>';
         return '<p>Bos belum membuat aplikasi di sesi ini. Jelaskan saja aplikasi yang diinginkan — misalnya "buatkan aplikasi catatan" — nanti langsung saya buatkan.</p>';
       }
-      if(/model|bedanya|generator lokal|otak lokal/.test(t)) return '<p>Ada empat pilihan mesin di sini:</p><p>• <b>Gemini Flash-Lite</b> — model bawaan begitu kunci API ditempel: paling cepat dan kuota gratisnya paling besar (perkiraan ±500 panggilan/hari), memakai kunci AI Studio yang sama.<br>• <b>Gemini 3.8 Flash</b> — dipakai kalau kunci API Gemini terisi dan kuota masih ada; hasilnya paling fleksibel, tapi kuota gratisnya kecil (perkiraan ±20 panggilan/hari).<br>• <b>Qwen Coder 3B</b> — otak lokal beneran: diunduh otomatis sekali (±2 GB) begitu dipilih, lalu jalan di dalam browser ini dan bisa dipakai offline; pintar untuk coding dan tidak butuh kunci API.<br>• <b>Otak Lokal FARVIS AI</b> — otak bawaan di browser ini; tetap bisa membuat aplikasi yang berfungsi (kasir, tugas, kalkulator, catatan, kuis, pengelola daftar) dan menjawab obrolan, tanpa kunci API dan tanpa internet.</p>';
+      if(/model|bedanya|generator lokal|otak lokal/.test(t)) return '<p>Ada empat pilihan mesin di sini:</p><p>• <b>Gemini Flash-Lite</b> — model bawaan begitu kunci API ditempel: paling cepat dan kuota gratisnya paling besar (perkiraan ±500 panggilan/hari), memakai kunci AI Studio yang sama.<br>• <b>Gemini 3.8 Flash</b> — dipakai kalau kunci API Gemini terisi dan kuota masih ada; hasilnya paling fleksibel, tapi kuota gratisnya kecil (perkiraan ±20 panggilan/hari).<br>• <b>Farvis AI</b> — otak lokal beneran: diunduh otomatis sekali (±2 GB) begitu dipilih, lalu jalan di dalam browser ini dan bisa dipakai offline; pintar untuk coding dan tidak butuh kunci API.<br>• <b>Otak Lokal FARVIS AI</b> — otak bawaan di browser ini; tetap bisa membuat aplikasi yang berfungsi (kasir, tugas, kalkulator, catatan, kuis, pengelola daftar) dan menjawab obrolan, tanpa kunci API dan tanpa internet.</p>';
       if(/^( )(halo+|hallo|hello|hei+|hai+|hi|pagi|siang|sore|malam|selamat|assalamu|tes|test|ping|permisi|oi|bang|bos|bro)\b/.test(t)) return '<p>Halo juga, Bos! Selamat ' + salam + '. Saya FARVIS AI — mau dibuatkan aplikasi, revisi aplikasi yang ada, atau tanya-tanya dulu? Jelaskan saja di sini, saya kerjakan.</p>';
       return '<p>Siap, Bos — pesan itu saya tangkap sebagai <b>obrolan</b>, jadi tidak saya buatkan aplikasi.</p><p>' + (keyOk ? 'Saya jawab sebisanya di sini. ' : 'Untuk pertanyaan umum, jawaban Otak Lokal saya terbatas seputar website ini dan pembuatan aplikasi — obrolan bebas lebih pintar kalau kunci API Gemini diisi lewat tombol pengaturan (ikon slider). ') + 'Kalau Bos mau dibuatkan aplikasi, jelaskan saja aplikasinya — misalnya "buatkan aplikasi kasir warna ungu" — langsung saya buat. Mau mengubah aplikasi yang ada juga bisa: tulis saja perubahannya.</p>';
     }
@@ -2663,10 +2738,16 @@
       return lines.join('\n');
     }
     var CHAT_INSTR = 'Kamu adalah FARVIS AI, asisten ramah berbahasa Indonesia di dalam website pembuat aplikasi. IDENTITASMU SELALU "Farvis AI", apa pun mesin yang sedang menjalankanmu: JANGAN PERNAH memperkenalkan diri atau menyebut dirimu sebagai GPT, ChatGPT, Gemini, Google AI, atau nama model/perusahaan lain. Kalau pengguna bertanya siapa kamu atau model apa kamu, jawab bahwa kamu adalah Farvis AI. Pengguna sedang MENGOBROL, bukan meminta dibuatkan aplikasi. Bersama pesan ini dilampirkan STATUS APLIKASI SAAT INI dan RIWAYAT OBROLAN SEBELUMNYA — kamu BISA melihat jawabanmu sendiri sebelumnya, jadi gunakan konteks itu: kalau pengguna bertanya tentang hal yang sudah dibahas atau aplikasi yang baru dibuat (misalnya memakai kata "itu" atau "yang tadi"), jawab langsung berdasarkan konteks tersebut. JANGAN menjawab bingung, JANGAN mengaku tidak tahu yang mana, dan JANGAN meminta pengguna mengirim ulang penjelasan yang sudah ada di riwayat. Jawab singkat, jelas, dan membantu dalam bahasa Indonesia. JANGAN membuat kode HTML atau aplikasi dalam jawaban ini.';
-    function geminiChat(promptText){
+    function geminiChat(promptText, imgData){
       var key = getApiKey();
       var model = $('modelSelect').value;
-      var parts = [{ text: CHAT_INSTR + '\n\n' + chatContextBlock() + '\n\nPesan terbaru pengguna: ' + promptText }];
+      var userLine = 'Pesan terbaru pengguna: ' + promptText;
+      /* Analisis gambar: gambar terlampir dikirim sebagai part inlineData —
+         plumbing yang sama dengan jalur pembuatan aplikasi — dan model
+         diperintah menjawab dari isi gambar yang benar-benar terlihat. */
+      if(imgData) userLine += '\n\nPengguna melampirkan GAMBAR bersama pesan ini (gambar terlampir menyertai teks ini). ANALISIS gambar itu dan jawab BERDASARKAN ISI GAMBAR yang benar-benar kamu lihat: jelaskan apa yang terlihat (objek, teks, warna, tata letak) sejauh relevan dengan pertanyaan pengguna, dan jawab pertanyaannya tentang gambar tersebut. Jangan mengarang isi gambar yang tidak terlihat.';
+      var parts = [{ text: CHAT_INSTR + '\n\n' + chatContextBlock() + '\n\n' + userLine }];
+      if(imgData) parts.push({ inlineData: { mimeType: imgData.mimeType, data: imgData.data } });
       /* AbortController bersama (genAbort): tombol berhenti di composer
          membatalkan jawaban chat Gemini yang sedang ditunggu, sama seperti
          jawaban GPT-6.2 Sol dan pembuatan aplikasi. */
@@ -2808,7 +2889,7 @@
       var user = isRevise
         ? 'Revisi aplikasi berikut sesuai perintah, lalu kembalikan SATU file HTML lengkap hasil revisinya.\nPerintah revisi: ' + promptText + '\n\nKode aplikasi sekarang:\n' + currentCode()
         : 'Buatkan aplikasi web berikut: ' + promptText;
-      if(imgData) user += '\n\nPengguna melampirkan gambar sebagai referensi: perhatikan gambar terlampir dan buat tampilan aplikasi (warna, tata letak, gaya) mengikuti gambar tersebut sejauh masuk akal untuk aplikasi yang diminta.';
+      if(imgData) user += '\n\nPengguna melampirkan gambar sebagai REFERENSI/INSPIRASI: ambil warna, tata letak, dan gaya umum dari gambar terlampir sebagai titik awal, tapi hasil akhir TIDAK harus sama persis dengan gambar — sesuaikan dan perbaiki seperlunya supaya aplikasinya lebih bagus, lebih rapi, dan lebih nyaman dipakai daripada gambarnya. Gambar hanya inspirasi, bukan cetakan yang wajib ditiru sama persis.';
       instr += AI_BUILD_RULES;
       var parts = [{ text: instr + '\n\n' + user }];
       if(imgData) parts.push({ inlineData: { mimeType: imgData.mimeType, data: imgData.data } });
@@ -3031,8 +3112,12 @@
         throw err;
       });
     }
-    function kieChat(promptText){
-      return kieRequest(CHAT_INSTR, chatContextBlock() + '\n\nPesan terbaru pengguna: ' + promptText, null).then(function(data){
+    function kieChat(promptText, imgData){
+      var userLine = 'Pesan terbaru pengguna: ' + promptText;
+      /* Analisis gambar: gambar diteruskan ke kieRequest sebagai part
+         input_image — plumbing yang sama dengan jalur pembuatan aplikasi. */
+      if(imgData) userLine += '\n\nPengguna melampirkan GAMBAR bersama pesan ini (gambar terlampir menyertai teks ini). ANALISIS gambar itu dan jawab BERDASARKAN ISI GAMBAR yang benar-benar kamu lihat: jelaskan apa yang terlihat (objek, teks, warna, tata letak) sejauh relevan dengan pertanyaan pengguna, dan jawab pertanyaannya tentang gambar tersebut. Jangan mengarang isi gambar yang tidak terlihat.';
+      return kieRequest(CHAT_INSTR, chatContextBlock() + '\n\n' + userLine, imgData || null).then(function(data){
         var text = kieExtractText(data).trim();
         if(!text) throw new Error('Jawaban GPT-6.2 Sol kosong');
         return text;
@@ -3043,7 +3128,7 @@
       var user = isRevise
         ? 'Revisi aplikasi berikut sesuai perintah, lalu kembalikan SATU file HTML lengkap hasil revisinya.\nPerintah revisi: ' + promptText + '\n\nKode aplikasi sekarang:\n' + currentCode()
         : 'Buatkan aplikasi web berikut: ' + promptText;
-      if(imgData) user += '\n\nPengguna melampirkan gambar sebagai referensi: perhatikan gambar terlampir dan buat tampilan aplikasi (warna, tata letak, gaya) mengikuti gambar tersebut sejauh masuk akal untuk aplikasi yang diminta.';
+      if(imgData) user += '\n\nPengguna melampirkan gambar sebagai REFERENSI/INSPIRASI: ambil warna, tata letak, dan gaya umum dari gambar terlampir sebagai titik awal, tapi hasil akhir TIDAK harus sama persis dengan gambar — sesuaikan dan perbaiki seperlunya supaya aplikasinya lebih bagus, lebih rapi, dan lebih nyaman dipakai daripada gambarnya. Gambar hanya inspirasi, bukan cetakan yang wajib ditiru sama persis.';
       instr += AI_BUILD_RULES;
       return kieRequest(instr, user, imgData, onProgress, onLive).then(function(data){
         var code = extractHTML(kieExtractText(data));
@@ -3052,7 +3137,7 @@
       });
     }
 
-    /* ---------- Qwen Coder 3B — otak lokal di browser (WebLLM / WebGPU) ----------
+    /* ---------- Farvis AI — otak lokal di browser (WebLLM / WebGPU) ----------
        Mesin keempat FARVIS AI: model Qwen2.5-Coder-3B-Instruct (q4f16,
        ±2 GB) yang diunduh OTOMATIS di dalam browser begitu model ini
        dipilih — tidak ada unduhan manual dari mana pun. Runtime-nya
@@ -3086,7 +3171,7 @@
     }
     function qwenProgressHTML(){
       return '<div class="qdl-live">' +
-        '<div class="qdl-title">Mengunduh otak lokal Qwen Coder 3B…</div>' +
+        '<div class="qdl-title">Mengunduh otak lokal Farvis AI…</div>' +
         '<div class="qdl-bar"><div class="qdl-fill"></div></div>' +
         '<div class="qdl-meta"><span class="qdl-pct">0%</span><span class="qdl-text"></span></div>' +
         '<p class="qdl-note">Unduhan total ±2 GB — sebaiknya pakai Wi-Fi dan jangan tutup halaman selama unduhan berjalan. Setelah selesai, model tersimpan di browser ini dan bisa dipakai offline.</p>' +
@@ -3104,8 +3189,8 @@
         var t = lives[i].querySelector('.qdl-text'); if(t) t.textContent = sizeTxt || (qwenProgress.text || '');
         var ti = lives[i].querySelector('.qdl-title');
         if(ti) ti.textContent = qwenState === 'ready'
-          ? 'Qwen Coder 3B siap dipakai'
-          : (qwenCachedFlag() ? 'Memuat Qwen Coder 3B dari browser…' : 'Mengunduh otak lokal Qwen Coder 3B…');
+          ? 'Farvis AI siap dipakai'
+          : (qwenCachedFlag() ? 'Memuat Farvis AI dari browser…' : 'Mengunduh otak lokal Farvis AI…');
       }
       var st = $('qwenStatus'), bar = $('qwenBar'), fill = $('qwenBarFill'), meta = $('qwenMeta'), short = $('qwenShortStatus');
       var loadBtn = $('btnQwenLoad'), delBtn = $('btnQwenDelete');
@@ -3114,11 +3199,11 @@
         : (qwenState === 'error' ? 'Gagal dimuat'
         : (qwenCachedFlag() ? 'Terunduh' : (qwenWebGPUOk() ? 'Belum diunduh' : 'WebGPU tidak ada'))));
       if(st){
-        if(qwenState === 'ready') st.textContent = 'Qwen Coder 3B sudah terunduh dan jalan di browser ini — bisa dipakai offline, tanpa kunci API.';
+        if(qwenState === 'ready') st.textContent = 'Farvis AI sudah terunduh dan jalan di browser ini — bisa dipakai offline, tanpa kunci API.';
         else if(qwenState === 'loading') st.textContent = (qwenCachedFlag() ? 'Memuat model dari penyimpanan browser…' : 'Mengunduh model…') + (sizeTxt ? ' (' + sizeTxt + ')' : '') + ' Jangan tutup halaman selama proses berjalan.';
         else if(qwenState === 'error') st.textContent = 'Pemuatan terakhir gagal. Periksa koneksi internet, lalu coba lagi — bagian yang sudah terunduh biasanya dilanjutkan dari cache browser.';
-        else if(!qwenWebGPUOk()) st.textContent = 'Browser ini tidak mendukung WebGPU, jadi Qwen Coder 3B belum bisa jalan di sini. Coba Chrome/Edge versi terbaru.';
-        else if(qwenCachedFlag()) st.textContent = 'Model sudah terunduh di browser ini. Pilih model Qwen Coder 3B di pemilih model untuk memakainya — tidak perlu unduh ulang.';
+        else if(!qwenWebGPUOk()) st.textContent = 'Browser ini tidak mendukung WebGPU, jadi Farvis AI belum bisa jalan di sini. Coba Chrome/Edge versi terbaru.';
+        else if(qwenCachedFlag()) st.textContent = 'Model sudah terunduh di browser ini. Pilih model Farvis AI di pemilih model untuk memakainya — tidak perlu unduh ulang.';
         else st.textContent = 'Model AI lokal ±2 GB yang jalan di browser ini. Diunduh otomatis sekali saat pertama dipilih, lalu bisa dipakai offline.';
         st.className = 'api-status' + (qwenState === 'ready' ? ' ok' : '');
       }
@@ -3127,16 +3212,16 @@
       if(fill) fill.style.width = pct + '%';
       if(meta){ meta.style.display = showBar ? '' : 'none'; meta.textContent = pct + '%' + (sizeTxt ? ' · ' + sizeTxt : ''); }
       if(loadBtn){
-        loadBtn.textContent = qwenState === 'ready' ? 'Qwen Coder 3B sudah aktif'
+        loadBtn.textContent = qwenState === 'ready' ? 'Farvis AI sudah aktif'
           : (qwenState === 'loading' ? 'Sedang mengunduh…'
-          : (qwenCachedFlag() ? 'Muat Qwen Coder 3B' : 'Unduh & aktifkan Qwen Coder 3B'));
+          : (qwenCachedFlag() ? 'Muat Farvis AI' : 'Unduh & aktifkan Farvis AI'));
         loadBtn.disabled = qwenState === 'loading' || qwenState === 'ready' || !qwenWebGPUOk();
       }
       if(delBtn) delBtn.style.display = (qwenCachedFlag() || qwenState === 'ready') ? '' : 'none';
       var badge = $('engineBadge');
       if(badge && $('modelSelect') && $('modelSelect').value === QWEN_MODEL){
-        if(qwenState === 'loading') badge.textContent = 'Mesin aktif: Qwen Coder 3B — mengunduh ' + pct + '%';
-        else if(qwenState === 'ready') badge.textContent = 'Mesin aktif: Qwen Coder 3B (lokal)';
+        if(qwenState === 'loading') badge.textContent = 'Mesin aktif: Farvis AI — mengunduh ' + pct + '%';
+        else if(qwenState === 'ready') badge.textContent = 'Mesin aktif: Farvis AI (lokal)';
       }
     }
     /* Muat mesin Qwen: unduh runtime + model (dengan progres) bila belum
@@ -3147,7 +3232,7 @@
       if(qwenEngine) return Promise.resolve(qwenEngine);
       if(qwenLoading) return qwenLoading;
       if(!qwenWebGPUOk()){
-        return Promise.reject(new Error('Browser ini tidak mendukung WebGPU, jadi Qwen Coder 3B tidak bisa jalan di sini. Coba buka FARVIS AI di Chrome/Edge versi terbaru.'));
+        return Promise.reject(new Error('Browser ini tidak mendukung WebGPU, jadi Farvis AI tidak bisa jalan di sini. Coba buka FARVIS AI di Chrome/Edge versi terbaru.'));
       }
       qwenState = 'loading';
       qwenProgress = { pct: 0, text: 'Menyiapkan…', fetchedMB: 0, totalMB: 0 };
@@ -3241,7 +3326,7 @@
       ];
       return qwenChatCompletion(msgs, null, 0.6, 768, 'chat').then(function(t){
         var text = String(t || '').trim();
-        if(!text) throw new Error('Jawaban Qwen Coder 3B kosong');
+        if(!text) throw new Error('Jawaban Farvis AI kosong');
         return text;
       });
     }
@@ -3256,35 +3341,35 @@
       ];
       return qwenChatCompletion(msgs, onLive, 0.7, 3072, 'gen').then(function(text){
         var code = extractHTML(text);
-        if(!code) throw new Error('Jawaban Qwen Coder 3B tidak berisi file HTML utuh. Coba perjelas perintah atau kirim ulang.');
+        if(!code) throw new Error('Jawaban Farvis AI tidak berisi file HTML utuh. Coba perjelas perintah atau kirim ulang.');
         return code;
       });
     }
-    /* Dipanggil begitu model Qwen Coder 3B dipilih di pemilih model:
+    /* Dipanggil begitu model Farvis AI dipilih di pemilih model:
        unduhan otomatis dimulai dan progresnya tampil di chat. */
     function qwenOnSelected(){
       qwenRenderStatus();
       if(qwenIsReady() || qwenState === 'loading') return;
       if(!qwenWebGPUOk()){
-        addMsg('bot', '<p><b>Qwen Coder 3B dipilih</b>, tapi browser ini tidak mendukung <b>WebGPU</b> — otak lokal belum bisa jalan di sini. Coba buka FARVIS AI di Chrome/Edge versi terbaru. Mesin lain (Generator Lokal, Gemini, GPT-6.2 Sol) tetap bisa dipakai seperti biasa.</p>');
+        addMsg('bot', '<p><b>Farvis AI dipilih</b>, tapi browser ini tidak mendukung <b>WebGPU</b> — otak lokal belum bisa jalan di sini. Coba buka FARVIS AI di Chrome/Edge versi terbaru. Mesin lain (Generator Lokal, Gemini, GPT-6.2 Sol) tetap bisa dipakai seperti biasa.</p>');
         return;
       }
       var firstTime = !qwenCachedFlag();
       var bub = addMsg('bot',
-        '<p><b>Qwen Coder 3B dipilih — otak lokal FARVIS AI.</b></p>' +
+        '<p><b>Farvis AI dipilih — otak lokal.</b></p>' +
         (firstTime
           ? '<p>Modelnya sekarang <b>diunduh otomatis</b> di dalam browser (±2 GB — sebaiknya pakai Wi-Fi). Setelah unduhan pertama selesai, model tersimpan di browser ini dan bisa dipakai <b>offline</b>.</p>'
           : '<p>Modelnya sudah pernah diunduh — sekarang dimuat dari penyimpanan browser, tidak perlu unduh ulang.</p>') +
         qwenProgressHTML());
       qwenEnsureLoaded().then(function(){
         if(bub && document.contains(bub)){
-          bub.innerHTML = '<p><b>Qwen Coder 3B siap!</b></p><p>Otak lokal sudah jalan di browser ini — sekarang Bos bisa ngobrol dan membuat aplikasi dengannya, termasuk saat offline. Tinggal kirim pesan seperti biasa.</p>';
+          bub.innerHTML = '<p><b>Farvis AI siap!</b></p><p>Otak lokal sudah jalan di browser ini — sekarang Bos bisa ngobrol dan membuat aplikasi dengannya, termasuk saat offline. Tinggal kirim pesan seperti biasa.</p>';
           scheduleAutoSave();
         }
-        toast('Qwen Coder 3B siap — otak lokal aktif');
+        toast('Farvis AI siap — otak lokal aktif');
       }).catch(function(err){
         if(bub && document.contains(bub)){
-          bub.innerHTML = '<p><b>Pemuatan Qwen Coder 3B gagal.</b></p><p>' + escHtml((err && err.message) || String(err)) + '</p><p>Periksa koneksi internet (unduhan pertama ±2 GB), lalu pilih lagi model Qwen Coder 3B untuk mencoba ulang — atau pakai tombol di menu Pengaturan (garis tiga di kiri atas).</p>';
+          bub.innerHTML = '<p><b>Pemuatan Farvis AI gagal.</b></p><p>' + escHtml((err && err.message) || String(err)) + '</p><p>Periksa koneksi internet (unduhan pertama ±2 GB), lalu pilih lagi model Farvis AI untuk mencoba ulang — atau pakai tombol di menu Pengaturan (garis tiga di kiri atas).</p>';
           scheduleAutoSave();
         }
       });
@@ -3296,7 +3381,7 @@
         storageDel(QWEN_READY_STORAGE);
         qwenRenderStatus();
         updateEngineBadge();
-        toast('Model Qwen Coder 3B dihapus dari browser ini — akan diunduh lagi bila dipilih');
+        toast('Model Farvis AI dihapus dari browser ini — akan diunduh lagi bila dipilih');
       };
       qwenLoadLib().then(function(webllm){
         if(webllm && typeof webllm.deleteModelAllInfoInCache === 'function'){
@@ -3334,6 +3419,16 @@
       }
       if(imgData) clearAttach();
       var intent = isRevise ? 'revise' : classifyIntent(text);
+      /* Gambar terlampir + kalimat tentang gambarnya ("analisis gambar ini",
+         "apa isi gambar ini", "jelaskan gambar ini") = analisis gambar lewat
+         jalur obrolan, bukan perintah membuat aplikasi — walau kalimatnya
+         tidak berbentuk pertanyaan. Perintah buat/revisi tetap menang. */
+      if(imgData && intent === 'build' && !isRevise){
+        var tImg = text.toLowerCase();
+        var buildWordImg = /\b(buat(kan|in)?|bikin(kan|in)?|buatin|generate|ciptakan|aplikasi|apk|website|web app|game|kasir|kalkulator|calculator|kuis|quiz|catatan|to-?do|daftar tugas|toko online|portofolio|landing page|absensi|inventaris|tabungan)\b/.test(tImg);
+        var asksImg = /(analis|deskrips|jelaskan|terangkan|ceritakan|bacakan|amati|apa (isi|ini|itu)|isi(n?ya)? (gambar|foto|ini)|gambar (ini|itu|apa)|foto (ini|itu|apa)|maksud(n?ya)? (gambar|foto|ini)|gambar apa|foto apa)/.test(tImg);
+        if(asksImg && !buildWordImg) intent = 'chat';
+      }
       if(intent === 'revise') isRevise = true;
       if(intent === 'chat'){
         /* ATURAN MESIN MENYELURUH (permintaan Bos): mesin yang dipilih di
@@ -3346,13 +3441,13 @@
         var selChat = $('modelSelect').value;
         var kieChatMode = selChat === KIE_MODEL;
         var qwenChatMode = selChat === QWEN_MODEL;
-        var chatEngineName = selChat === 'local' ? 'Generator Lokal' : (qwenChatMode ? 'Qwen Coder 3B (lokal)' : (kieChatMode ? 'GPT-6.2 Sol' : 'Gemini (' + selChat + ')'));
+        var chatEngineName = selChat === 'local' ? 'Generator Lokal' : (qwenChatMode ? 'Farvis AI (lokal)' : (kieChatMode ? 'GPT-6.2 Sol' : 'Gemini (' + selChat + ')'));
         var chatTyping = null;
         var beginChat = function(){
           setBusy(true);
           chatBusy = true; chatStopHandled = false;
           syncStopBtn();
-          chatTyping = addMsg('bot', '<span class="typing"><i></i><i></i><i></i></span> Sedang mengetik…');
+          chatTyping = addMsg('bot', '<span class="typing"><i></i><i></i><i></i></span> ' + (imgData ? 'Sedang menganalisis gambar…' : 'Sedang mengetik…'));
           chatTypingEl = chatTyping;
         };
         var chatDone = function(html){
@@ -3371,18 +3466,89 @@
             if(!chatStopHandled) chatDone(localBrainReply(text));
           }, 450);
         };
+        /* Jawaban obrolan dari mesin awan (Gemini / GPT-6.2 Sol) — satu-satunya
+           jalur yang bisa MELIHAT gambar: kalau ada gambar terlampir
+           (imgData), gambar itu ikut dikirim dan jawabannya dibuat dari isi
+           gambar (analisis gambar), memakai plumbing gambar yang sama dengan
+           jalur pembuatan aplikasi. Pemeriksaan kunci tinggal di sini supaya
+           tombol ganti mesin dari pesan "mesin ini tidak bisa melihat gambar"
+           bisa langsung memakai jalur ini juga. Mesin dibaca ulang dari
+           pemilih model setiap dipanggil, jadi tombol ganti mesin yang baru
+           saja mengubah pilihan langsung berlaku. */
+        var answerCloud = function(){
+          var kieMode = $('modelSelect').value === KIE_MODEL;
+          var engName = kieMode ? 'GPT-6.2 Sol' : 'Gemini (' + $('modelSelect').value + ')';
+          var keyOk = kieMode ? getKieKey().length > 10 : (getApiKey().length > 10 && !quotaExhausted());
+          if(!keyOk){
+            var whyNoKey = kieMode
+              ? 'kunci GPT-6.2 Sol belum diisi'
+              : (getApiKey().length > 10 ? 'kuota Gemini hari ini sudah habis (reset tengah malam WIB)' : 'kunci API Gemini belum diisi');
+            addMsg('bot',
+              '<p>Model yang aktif sekarang <b>' + escHtml(engName) + '</b>, tapi ' + whyNoKey + ' — jadi mesin ini belum bisa menjawab' + (imgData ? ' dan gambar yang Bos lampirkan belum bisa dianalisis' : '') + '.</p>' +
+              '<p>Selama model ini aktif, <b>semua</b> jawaban dan pembuatan aplikasi hanya dari ' + escHtml(engName) + ' — saya tidak menjawab diam-diam pakai Otak Lokal. Isi kuncinya lewat tombol di bawah, atau ganti sendiri modelnya ke <b>Generator Lokal</b> kalau mau dijawab Otak Lokal.</p>',
+              [
+                { label: kieMode ? 'Isi kunci GPT-6.2 Sol' : 'Isi kunci API', solid: true, fn: function(){ openDrawer(); setKeySection(true, kieMode ? 'kie' : 'gemini'); (kieMode ? $('kieKey') : $('apiKey')).focus(); } },
+                { label: 'Ganti ke Generator Lokal', fn: function(){
+                    $('modelSelect').value = 'local';
+                    updateEngineBadge(); renderUsage(); renderKieUsage(); refreshApiAlert(); scheduleAutoSave();
+                    if(imgData) noVisionMessage(); else localChatAnswer();
+                  } }
+              ]);
+            refreshApiAlert();
+            return;
+          }
+          beginChat();
+          (kieMode ? kieChat(genText, imgData) : geminiChat(genText, imgData)).then(function(reply){
+            if(chatStopHandled) return;
+            chatDone('<p>' + escHtml(reply).replace(/\n/g, '<br>') + '</p>');
+          }).catch(function(err){
+            if(chatStopHandled) return;
+            var emsg = (err && err.message) ? err.message : String(err);
+            if(err && err.name === 'TypeError') emsg = 'Tidak bisa menghubungi ' + (kieMode ? 'GPT-6.2 Sol' : 'Gemini') + ' — periksa koneksi internet. (' + emsg + ')';
+            if(err && err.status === 429 && !kieMode) refreshApiAlert();
+            chatDone('<p><b>' + escHtml(engName) + (imgData ? ' gagal menganalisis gambar.' : ' gagal menjawab.') + '</b></p><p>' + escHtml(emsg) + '</p><p>Saya <b>tidak</b> mengganti jawabannya dengan Otak Lokal — selama model ini aktif, yang menjawab tetap ' + escHtml(engName) + '. Periksa kunci/koneksi Bos, lalu kirim lagi ' + (imgData ? 'gambar dan pesannya.' : 'pesannya.') + '</p>');
+          });
+        };
+        /* Mesin teks murni (Generator Lokal / Farvis AI) TIDAK bisa
+           melihat gambar. Kalau pengguna melampirkan gambar sambil bertanya,
+           katakan itu dengan jujur — jangan jawab asal-asalan seolah melihat
+           gambarnya, dan jangan diam-diam mengalihkan ke mesin lain:
+           tawarkan tombol ganti mesin yang ditekan sendiri oleh pengguna;
+           gambarnya tetap dibawa, jadi sekali tombol ditekan analisisnya
+           langsung jalan tanpa unggah ulang. */
+        var noVisionMessage = function(){
+          var engName = $('modelSelect').value === QWEN_MODEL ? 'Farvis AI' : 'Generator Lokal (Otak Lokal)';
+          addMsg('bot',
+            '<p>Bos melampirkan gambar, tapi mesin yang aktif sekarang — <b>' + engName + '</b> — <b>tidak bisa melihat gambar</b> (mesin ini khusus teks/kode), jadi pertanyaan tentang gambar ini tidak saya jawab asal-asalan.</p>' +
+            '<p>Analisis gambar bisa dilakukan <b>Gemini</b> atau <b>GPT-6.2 Sol</b>: gambarnya benar-benar dikirim ke mesin itu dan jawabannya berdasarkan isi gambar yang dilihatnya. Perlu kunci API masing-masing. Ganti mesinnya lewat tombol di bawah — gambar Bos tetap terbawa, tidak perlu unggah ulang — atau tetap pakai ' + engName + ' untuk obrolan dan pembuatan aplikasi tanpa gambar.</p>',
+            [
+              { label: 'Analisis pakai Gemini', solid: true, fn: function(){
+                  $('modelSelect').value = 'gemini-3.5-flash-lite';
+                  updateEngineBadge(); renderUsage(); renderKieUsage(); refreshApiAlert(); scheduleAutoSave();
+                  answerCloud();
+                } },
+              { label: 'Analisis pakai GPT-6.2 Sol', fn: function(){
+                  $('modelSelect').value = KIE_MODEL;
+                  updateEngineBadge(); renderUsage(); renderKieUsage(); refreshApiAlert(); scheduleAutoSave();
+                  answerCloud();
+                } }
+            ]);
+        };
         if(selChat === 'local'){
+          if(imgData){ noVisionMessage(); return; }
           localChatAnswer();
           return;
         }
         if(qwenChatMode){
-          /* Qwen Coder 3B: tanpa kunci API. Bila model belum termuat,
+          /* Farvis AI adalah model teks/kode — tidak bisa melihat gambar. */
+          if(imgData){ noVisionMessage(); return; }
+          /* Farvis AI: tanpa kunci API. Bila model belum termuat,
              unduhan otomatis (±2 GB pertama kali) berjalan dulu dan
              progresnya tampil di gelembung ini; jawaban dibuat lokal
              di browser, tidak dialihkan diam-diam ke mesin lain. */
           if(!qwenWebGPUOk()){
             addMsg('bot',
-              '<p>Model <b>Qwen Coder 3B</b> jalan memakai <b>WebGPU</b>, tapi browser ini tidak mendukung WebGPU — jadi otak lokal belum bisa dipakai di sini.</p>' +
+              '<p>Model <b>Farvis AI</b> jalan memakai <b>WebGPU</b>, tapi browser ini tidak mendukung WebGPU — jadi otak lokal belum bisa dipakai di sini.</p>' +
               '<p>Coba buka FARVIS AI di Chrome/Edge versi terbaru. Sementara itu ganti model ke <b>Generator Lokal</b>, <b>Gemini</b>, atau <b>GPT-6.2 Sol</b> lewat pemilih model, atau pakai tombol di bawah.</p>',
               [
                 { label: 'Ganti ke Generator Lokal', solid: true, fn: function(){
@@ -3395,7 +3561,7 @@
           }
           beginChat();
           if(!qwenIsReady() && chatTyping){
-            chatTyping.innerHTML = '<p><b>Menyiapkan otak lokal Qwen Coder 3B…</b></p>' + qwenProgressHTML();
+            chatTyping.innerHTML = '<p><b>Menyiapkan otak lokal Farvis AI…</b></p>' + qwenProgressHTML();
             qwenRenderStatus();
           }
           qwenChat(genText).then(function(reply){
@@ -3404,40 +3570,11 @@
           }).catch(function(err){
             if(chatStopHandled) return;
             var emsg = (err && err.message) ? err.message : String(err);
-            chatDone('<p><b>Qwen Coder 3B gagal menjawab.</b></p><p>' + escHtml(emsg) + '</p><p>Saya <b>tidak</b> mengganti jawabannya dengan mesin lain — selama model ini aktif, yang menjawab tetap Qwen Coder 3B. Unduhan pertama butuh internet; setelah model siap, periksa lagi lalu kirim ulang pesannya.</p>');
+            chatDone('<p><b>Farvis AI gagal menjawab.</b></p><p>' + escHtml(emsg) + '</p><p>Saya <b>tidak</b> mengganti jawabannya dengan mesin lain — selama model ini aktif, yang menjawab tetap Farvis AI. Unduhan pertama butuh internet; setelah model siap, periksa lagi lalu kirim ulang pesannya.</p>');
           });
           return;
         }
-        var keyChatOk = kieChatMode ? getKieKey().length > 10 : (getApiKey().length > 10 && !quotaExhausted());
-        if(!keyChatOk){
-          var whyNoKey = kieChatMode
-            ? 'kunci GPT-6.2 Sol belum diisi'
-            : (getApiKey().length > 10 ? 'kuota Gemini hari ini sudah habis (reset tengah malam WIB)' : 'kunci API Gemini belum diisi');
-          addMsg('bot',
-            '<p>Model yang aktif sekarang <b>' + escHtml(chatEngineName) + '</b>, tapi ' + whyNoKey + ' — jadi mesin ini belum bisa menjawab.</p>' +
-            '<p>Selama model ini aktif, <b>semua</b> jawaban dan pembuatan aplikasi hanya dari ' + escHtml(chatEngineName) + ' — saya tidak menjawab diam-diam pakai Otak Lokal. Isi kuncinya lewat tombol di bawah, atau ganti sendiri modelnya ke <b>Generator Lokal</b> kalau mau dijawab Otak Lokal.</p>',
-            [
-              { label: kieChatMode ? 'Isi kunci GPT-6.2 Sol' : 'Isi kunci API', solid: true, fn: function(){ openDrawer(); setKeySection(true, kieChatMode ? 'kie' : 'gemini'); (kieChatMode ? $('kieKey') : $('apiKey')).focus(); } },
-              { label: 'Ganti ke Generator Lokal', fn: function(){
-                  $('modelSelect').value = 'local';
-                  updateEngineBadge(); renderUsage(); renderKieUsage(); refreshApiAlert(); scheduleAutoSave();
-                  localChatAnswer();
-                } }
-            ]);
-          refreshApiAlert();
-          return;
-        }
-        beginChat();
-        (kieChatMode ? kieChat(genText) : geminiChat(genText)).then(function(reply){
-          if(chatStopHandled) return;
-          chatDone('<p>' + escHtml(reply).replace(/\n/g, '<br>') + '</p>');
-        }).catch(function(err){
-          if(chatStopHandled) return;
-          var emsg = (err && err.message) ? err.message : String(err);
-          if(err && err.name === 'TypeError') emsg = 'Tidak bisa menghubungi ' + (kieChatMode ? 'GPT-6.2 Sol' : 'Gemini') + ' — periksa koneksi internet. (' + emsg + ')';
-          if(err && err.status === 429 && !kieChatMode) refreshApiAlert();
-          chatDone('<p><b>' + escHtml(chatEngineName) + ' gagal menjawab.</b></p><p>' + escHtml(emsg) + '</p><p>Saya <b>tidak</b> mengganti jawabannya dengan Otak Lokal — selama model ini aktif, yang menjawab tetap ' + escHtml(chatEngineName) + '. Periksa kunci/koneksi Bos, lalu kirim lagi pesannya.</p>');
-        });
+        answerCloud();
         return;
       }
       runGeneration(text, genText, isRevise, imgData);
@@ -3558,7 +3695,7 @@
     }
     /* ================= ATURAN PEMBANGUNAN UNTUK SEMUA MESIN AI =================
        Ditambahkan ke instruksi pembuatan aplikasi Gemini, GPT-6.2 Sol,
-       dan Qwen Coder 3B (BUKAN Generator Lokal): (1) AI wajib menguji
+       dan Farvis AI (BUKAN Generator Lokal): (1) AI wajib menguji
        kodenya sendiri sebelum menjawab; (2) DILARANG emoji/stiker di UI
        aplikasi yang dibuat — semua ikon/gambar harus ilustrasi yang
        digambar sendiri oleh AI (SVG inline detail / CSS / canvas)
@@ -3566,7 +3703,7 @@
     var AI_BUILD_RULES = ' ATURAN UJI WAJIB: sebelum menjawab, uji kodemu sendiri satu per satu — setiap tombol dan elemen klik harus punya handler yang benar-benar bekerja, setiap fungsi yang dipanggil harus benar-benar didefinisikan, setiap getElementById harus menunjuk id yang benar-benar ada, tidak boleh ada error JavaScript, dan semua fitur yang diminta pengguna harus benar-benar ada dan sesuai permintaan; perbaiki dulu bila ada yang rusak, jangan serahkan kode yang belum lolos uji. ATURAN GAMBAR WAJIB: DILARANG memakai emoji atau stiker sebagai ikon, gambar, atau hiasan di UI aplikasi (termasuk di judul, tombol, dan placeholder — misalnya gambar muka robot TIDAK BOLEH memakai emoji robot). Semua ikon dan gambar HARUS kamu gambar sendiri sebagai ilustrasi berkualitas tinggi setara gambar buatan AI: utamakan ilustrasi SVG inline yang DETAIL dan rapi — bentuk berlapis, gradasi warna, bayangan dan highlight, proporsi bagus (contoh: muka robot digambar sebagai ilustrasi SVG detail dengan antena, mata bercahaya, panel wajah dan gradasi metalik), atau grafis CSS/canvas yang sama detailnya. Gambar tidak boleh asal-asalan atau sekadar bentuk dasar; ikon kecil pun harus SVG yang digambar rapi, bukan karakter emoji atau teks.';
 
     /* ================= GERBANG UJI OTOMATIS (KHUSUS MESIN AI) =================
-       Setiap aplikasi dari Gemini / GPT-6.2 Sol / Qwen Coder 3B WAJIB
+       Setiap aplikasi dari Gemini / GPT-6.2 Sol / Farvis AI WAJIB
        lolos pengujian ini SEBELUM ditampilkan ke pengguna (Generator
        Lokal dikecualikan — ia hanya template). Pengujian: statis
        (struktur HTML, sintaks JS, referensi id & handler, larangan
@@ -3724,7 +3861,7 @@
         if(stopRequested || genStoppedHandled) return;
         if(genState && genState.revealed < 2){ setTimeout(function(){ finish(code, name, note, engine, qaDone); }, 300); return; }
         /* GERBANG UJI: aplikasi dari mesin AI (Gemini, GPT-6.2 Sol,
-           Qwen Coder 3B) TIDAK langsung ditampilkan — diuji dulu oleh
+           Farvis AI) TIDAK langsung ditampilkan — diuji dulu oleh
            qaRunAll (struktur, tombol diklik, error runtime, emoji
            terlarang, kesesuaian permintaan). Bila ada masalah, AI
            memperbaikinya sendiri 1× lalu diuji ulang. Generator Lokal
@@ -3829,7 +3966,7 @@
         scheduleAutoSave();
       };
       if(isQwen){
-        /* Qwen Coder 3B: pembuatan aplikasi lokal di browser. Model
+        /* Farvis AI: pembuatan aplikasi lokal di browser. Model
            diunduh otomatis dulu bila belum termuat (progres tampil di
            gelembung ini), lalu kode ditulis streaming seperti mesin
            lain — tab Code dan progres file di chat ikut terisi, dan
@@ -3841,12 +3978,12 @@
           endLiveGen();
           setBusy(false);
           clearPendingGen();
-          typing.innerHTML = '<p><b>Qwen Coder 3B butuh WebGPU.</b></p><p>Browser ini tidak mendukung WebGPU, jadi otak lokal tidak bisa jalan di sini dan aplikasinya belum dibuat. Coba buka FARVIS AI di Chrome/Edge versi terbaru, atau lanjut sekarang pakai Generator Lokal:</p>';
+          typing.innerHTML = '<p><b>Farvis AI butuh WebGPU.</b></p><p>Browser ini tidak mendukung WebGPU, jadi otak lokal tidak bisa jalan di sini dan aplikasinya belum dibuat. Coba buka FARVIS AI di Chrome/Edge versi terbaru, atau lanjut sekarang pakai Generator Lokal:</p>';
           offerLocalFallback();
           return;
         }
         if(imgData){
-          addMsg('bot', '<p>Gambar terlampir tidak bisa dilihat oleh <b>Qwen Coder 3B</b> (mesin lokal khusus teks). Saya lanjutkan pembuatan <b>tanpa membaca gambarnya</b> — pakai Gemini kalau tampilannya harus mengikuti gambar.</p>');
+          addMsg('bot', '<p>Gambar terlampir tidak bisa dilihat oleh <b>Farvis AI</b> (mesin lokal khusus teks). Saya lanjutkan pembuatan <b>tanpa membaca gambarnya</b> — pakai Gemini kalau tampilannya harus mengikuti gambar.</p>');
         }
         if(!qwenIsReady()){
           var qdlHost = document.createElement('div');
@@ -3857,7 +3994,7 @@
         var qwenOnLive = function(delta){ if(liveGen && !stopRequested){ liveGen.raw += delta; renderLiveCode(false); } };
         qwenGenerate(genText, isRevise && versions.length > 0, qwenOnLive)
         .then(function(code){
-          finish(code, extractTitle(code, deriveName(text)), 'Aplikasi berhasil dibuat oleh Qwen Coder 3B (otak lokal di browser) sesuai perintah.', 'Qwen Coder 3B (lokal)');
+          finish(code, extractTitle(code, deriveName(text)), 'Aplikasi berhasil dibuat oleh Farvis AI (otak lokal di browser) sesuai perintah.', 'Farvis AI (lokal)');
         })
         .catch(function(err){
           if(stopRequested){ if(!genStoppedHandled) handleStopped(); return; }
@@ -3867,7 +4004,7 @@
           setBusy(false);
           clearPendingGen();
           var qmsg = (err && err.message) ? err.message : String(err);
-          typing.innerHTML = '<p><b>Qwen Coder 3B gagal membuat aplikasi.</b></p><p>' + escHtml(qmsg) + '</p><p>Saya <b>tidak</b> mengalihkan diam-diam ke Generator Lokal — aplikasinya belum dibuat. Unduhan pertama (±2 GB) butuh internet; setelah model siap, pembuatan jalan offline. Tekan <b>Coba lagi</b> untuk mengulang, atau pilih sendiri memakai Generator Lokal:</p>';
+          typing.innerHTML = '<p><b>Farvis AI gagal membuat aplikasi.</b></p><p>' + escHtml(qmsg) + '</p><p>Saya <b>tidak</b> mengalihkan diam-diam ke Generator Lokal — aplikasinya belum dibuat. Unduhan pertama (±2 GB) butuh internet; setelah model siap, pembuatan jalan offline. Tekan <b>Coba lagi</b> untuk mengulang, atau pilih sendiri memakai Generator Lokal:</p>';
           var qtrow = document.createElement('div'); qtrow.className = 'acts';
           var qtb = document.createElement('button'); qtb.className = 'mini-btn solid'; qtb.textContent = 'Coba lagi';
           qtb.onclick = function(){ runGeneration(text, genText, isRevise, imgData); };
@@ -4092,16 +4229,16 @@
       $('modelSelect').value = QWEN_MODEL;
       updateEngineBadge(); refreshApiAlert(); scheduleAutoSave();
       qwenEnsureLoaded().then(function(){
-        toast('Qwen Coder 3B siap — otak lokal aktif');
+        toast('Farvis AI siap — otak lokal aktif');
       }).catch(function(err){
-        toast('Qwen Coder 3B gagal dimuat: ' + ((err && err.message) || err));
+        toast('Farvis AI gagal dimuat: ' + ((err && err.message) || err));
       });
     });
     var qwenDelBtn = $('btnQwenDelete');
     if(qwenDelBtn) qwenDelBtn.addEventListener('click', qwenDeleteModel);
     $('modelSelect').addEventListener('change', function(){
       updateEngineBadge(); renderUsage(); renderKieUsage(); refreshApiAlert(); scheduleAutoSave();
-      /* Qwen Coder 3B dipilih → unduhan otomatis langsung dimulai. */
+      /* Farvis AI dipilih → unduhan otomatis langsung dimulai. */
       if(this.value === QWEN_MODEL) qwenOnSelected();
     });
     $('apiAlertClose').addEventListener('click', function(){
@@ -4298,8 +4435,11 @@
     syncExportLock();
 
     /* ---------- Init ---------- */
+    fitLayout();
     fitPhone();
-    window.addEventListener('resize', fitPhone);
+    window.addEventListener('resize', function(){ fitLayout(); fitPhone(); });
+    window.addEventListener('orientationchange', function(){ setTimeout(function(){ fitLayout(); fitPhone(); }, 120); });
+    if(window.visualViewport) window.visualViewport.addEventListener('resize', function(){ fitLayout(); fitPhone(); });
     var introEl = $('intro');
     if(introEl){
       if(sessionGet('farvis-intro-seen') === '1'){
