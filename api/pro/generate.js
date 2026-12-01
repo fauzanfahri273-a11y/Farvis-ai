@@ -6,7 +6,7 @@
 //     jadi kode yang kedaluwarsa di tengah masa Premium langsung berhenti bisa dipakai);
 //     plan 'free' diterima dengan code '' (kuota gratis ditegakkan sisi browser).
 //   - engine 'gemini' -> Gemini API (model dari field model);
-//     engine 'kie' -> Kie.ai GPT-6.2 Sol (model gpt-6-2-sol).
+//     engine 'kie' -> GPT-6.2 Sol GPT-6.2 Sol (model gpt-6-2-sol).
 // Response: 200 {ok:true, text:"..."}.
 //   kind 'generate': text = SATU file HTML lengkap. kind 'chat': text = jawaban teks biasa.
 // Error provider: 502/500 {ok:false, error:"..."}.
@@ -168,7 +168,7 @@ async function callKie(apiKey, instructions, userText, image) {
     const data = await r.json().catch(() => null);
     const raw = data && (data.error || data.message || data.msg);
     const msg = (typeof raw === 'string' ? raw : raw ? JSON.stringify(raw) : null) ||
-      ('Kie.ai membalas error (' + r.status + ')');
+      ('GPT-6.2 Sol membalas error (' + r.status + ')');
     const err = new Error(msg);
     err.status = r.status;
     throw err;
@@ -222,7 +222,7 @@ async function callKie(apiKey, instructions, userText, image) {
       const t = extractKieText(finalResponse);
       if (t) return t;
     }
-    throw new Error('Kie.ai tidak mengembalikan jawaban.');
+    throw new Error('GPT-6.2 Sol tidak mengembalikan jawaban.');
   }
   /* Bukan SSE (JSON biasa): ekstrak dengan parser yang sama. */
   const data = await r.json().catch(() => null);
@@ -231,12 +231,12 @@ async function callKie(apiKey, instructions, userText, image) {
   const code = data && typeof data.code !== 'undefined' ? data.code : null;
   const msg = data && (data.msg || data.message);
   if (code !== null && code !== 200) {
-    throw new Error(typeof msg === 'string' && msg ? msg : ('Kie.ai membalas error (' + code + ')'));
+    throw new Error(typeof msg === 'string' && msg ? msg : ('GPT-6.2 Sol membalas error (' + code + ')'));
   }
   if (data && data.status && data.status !== 'completed') {
-    throw new Error('Kie.ai belum selesai menjawab (status: ' + String(data.status) + ') — coba lagi sebentar lagi.');
+    throw new Error('GPT-6.2 Sol belum selesai menjawab (status: ' + String(data.status) + ') — coba lagi sebentar lagi.');
   }
-  throw new Error('Kie.ai tidak mengembalikan jawaban.');
+  throw new Error('GPT-6.2 Sol tidak mengembalikan jawaban.');
 }
 
 module.exports = async (req, res) => {
@@ -288,10 +288,14 @@ module.exports = async (req, res) => {
   } catch (e) {
     const status = e && e.status;
     let msg = (e && e.message) || 'AI server gagal.';
+    /* Privasi: nama penyedia 'Kie' tidak boleh bocor ke pengguna — sebut
+       modelnya saja (GPT-6.2 Sol). Bersihkan dari pesan apa pun, termasuk
+       pesan asli dari penyedia. */
+    msg = String(msg).replace(/Kie\.ai/gi, 'GPT-6.2 Sol').replace(/\bKie\b/g, 'GPT-6.2 Sol');
     if (status === 401 || status === 403) msg = 'Kunci API server bermasalah, hubungi developer.';
     else if (status === 429) msg = 'Kuota API server habis, coba lagi nanti.';
     else if (status === 503) msg = 'Server AI sedang sibuk, coba lagi sebentar lagi.';
-    else if (/insufficient|balance isn.t enough|top up/i.test(msg)) msg = 'Saldo kredit Kie.ai habis — perlu top up, hubungi developer.';
+    else if (/insufficient|balance isn.t enough|top up/i.test(msg)) msg = 'Saldo kredit GPT-6.2 Sol habis — perlu top up, hubungi developer.';
     res.status(502).json({ ok: false, error: msg });
   }
 };
