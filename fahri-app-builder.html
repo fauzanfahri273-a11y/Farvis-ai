@@ -995,7 +995,6 @@
         <div class="frame-grid" id="frameGrid"></div>
         <p class="usage-note" id="frameNote" style="margin-bottom:14px"></p>
         <p class="modal-text" style="margin:12px 0 16px">Foto dan nama tersimpan di browser ini, dan tampil di header serta pesan chat.</p>
-        <p class="modal-text" id="profileGoogleNote" style="display:none;margin:-6px 0 16px">Kamu sedang login Google. Ubah nama atau foto di atas lalu tekan Simpan — profil manualmu yang akan tampil di header dan pesan chat, akun Google tetap login. Tombol &quot;Pakai nama &amp; foto Google&quot; di bawah mengembalikan tampilan ke akun Google.</p>
         <div class="google-box" id="googleBox">
           <div id="googleLoggedOut">
             <div class="gis-slot" id="gisBtnDrawer"></div>
@@ -1172,6 +1171,12 @@
       /* ---------- Modal konfirmasi ---------- */
       .modal-overlay{ position:fixed; inset:0; background:rgba(2,5,14,.66); z-index:80; display:flex; align-items:center; justify-content:center; padding:18px; }
       .modal-card{ background:linear-gradient(180deg,#0b1327,#080f1e); border:1px solid rgba(96,165,250,.45); border-radius:16px; padding:18px; max-width:360px; width:100%; box-shadow:0 24px 60px rgba(1,4,14,.7), 0 0 34px rgba(88,80,236,.18); }
+      /* Modal Profil isinya panjang (pratinjau + bingkai + Google + Simpan):
+         batasi tingginya mengikuti layar dan gulir isinya di dalam kartu,
+         supaya bagian atas tidak terpotong dan tombol Simpan di bawah
+         selalu bisa dicapai dengan menggulir. */
+      #profileModal{ overflow-y:auto; -webkit-overflow-scrolling:touch; }
+      #profileModal .modal-card{ max-height:calc(100vh - 36px); max-height:calc(100dvh - 36px); overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
       .modal-title{ font-size:16.5px; font-weight:800; margin-bottom:6px; }
       .modal-text{ font-size:14px; color:var(--ink2); line-height:1.55; margin:0 0 16px; }
       .modal-row{ display:flex; gap:9px; justify-content:flex-end; }
