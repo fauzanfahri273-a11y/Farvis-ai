@@ -1783,8 +1783,13 @@
           badge.textContent = 'Mesin aktif: Farvis AI (lokal)';
           if(drawerTag) drawerTag.textContent = 'lokal · Farvis AI aktif';
         } else if(qwenState === 'loading'){
-          badge.textContent = 'Mesin aktif: Farvis AI — mengunduh ' + (qwenProgress.pct || 0) + '%';
-          if(drawerTag) drawerTag.textContent = 'lokal · mengunduh';
+          if(qwenCachedFlag()){
+            badge.textContent = 'Mesin aktif: Farvis AI — memuat dari penyimpanan…';
+            if(drawerTag) drawerTag.textContent = 'lokal · memuat dari penyimpanan';
+          } else {
+            badge.textContent = 'Mesin aktif: Farvis AI — mengunduh ' + (qwenProgress.pct || 0) + '%';
+            if(drawerTag) drawerTag.textContent = 'lokal · mengunduh';
+          }
         } else if(qwenCachedFlag()){
           badge.textContent = 'Mesin aktif: Farvis AI (lokal) — terunduh di browser';
           if(drawerTag) drawerTag.textContent = 'lokal · terunduh';
@@ -3294,11 +3299,14 @@
       return mb >= 1000 ? (mb / 1000).toFixed(2).replace('.', ',') + ' GB' : Math.round(mb) + ' MB';
     }
     function qwenProgressHTML(){
+      var cached = qwenCachedFlag();
       return '<div class="qdl-live">' +
-        '<div class="qdl-title">Mengunduh otak lokal Farvis AI…</div>' +
+        '<div class="qdl-title">' + (cached ? 'Memuat Farvis AI dari browser…' : 'Mengunduh otak lokal Farvis AI…') + '</div>' +
         '<div class="qdl-bar"><div class="qdl-fill"></div></div>' +
         '<div class="qdl-meta"><span class="qdl-pct">0%</span><span class="qdl-text"></span></div>' +
-        '<p class="qdl-note">Unduhan total ±2 GB — sebaiknya pakai Wi-Fi dan jangan tutup halaman selama unduhan berjalan. Setelah selesai, model tersimpan di browser ini dan bisa dipakai offline.</p>' +
+        '<p class="qdl-note">' + (cached
+          ? 'Model SUDAH terunduh dan tersimpan di browser ini — ini hanya memuat ulang dari penyimpanan, tanpa unduh ulang dan tanpa memakai kuota. Biasanya siap dalam beberapa detik.'
+          : 'Unduhan total ±2 GB — sebaiknya pakai Wi-Fi dan jangan tutup halaman selama unduhan berjalan. Setelah selesai, model tersimpan di browser ini dan bisa dipakai offline.') + '</p>' +
       '</div>';
     }
     /* Segarkan semua tampilan status Qwen: blok progres di gelembung
@@ -3315,11 +3323,15 @@
         if(ti) ti.textContent = qwenState === 'ready'
           ? 'Farvis AI siap dipakai'
           : (qwenCachedFlag() ? 'Memuat Farvis AI dari browser…' : 'Mengunduh otak lokal Farvis AI…');
+        var nt = lives[i].querySelector('.qdl-note');
+        if(nt && qwenState !== 'ready') nt.textContent = qwenCachedFlag()
+          ? 'Model SUDAH terunduh dan tersimpan di browser ini — ini hanya memuat ulang dari penyimpanan, tanpa unduh ulang dan tanpa memakai kuota. Biasanya siap dalam beberapa detik.'
+          : 'Unduhan total ±2 GB — sebaiknya pakai Wi-Fi dan jangan tutup halaman selama unduhan berjalan. Setelah selesai, model tersimpan di browser ini dan bisa dipakai offline.';
       }
       var st = $('qwenStatus'), bar = $('qwenBar'), fill = $('qwenBarFill'), meta = $('qwenMeta'), short = $('qwenShortStatus');
       var loadBtn = $('btnQwenLoad'), delWrap = $('qwenDeleteWrap');
       if(short) short.textContent = qwenState === 'ready' ? 'Siap · bisa offline'
-        : (qwenState === 'loading' ? 'Mengunduh ' + pct + '%'
+        : (qwenState === 'loading' ? (qwenCachedFlag() ? 'Memuat dari penyimpanan…' : 'Mengunduh ' + pct + '%')
         : (qwenState === 'error' ? 'Gagal dimuat'
         : (qwenCachedFlag() ? 'Terunduh' : (qwenWebGPUOk() ? 'Belum diunduh' : 'WebGPU tidak ada'))));
       if(st){
@@ -3337,14 +3349,16 @@
       if(meta){ meta.style.display = showBar ? '' : 'none'; meta.textContent = pct + '%' + (sizeTxt ? ' · ' + sizeTxt : ''); }
       if(loadBtn){
         loadBtn.textContent = qwenState === 'ready' ? 'Farvis AI sudah aktif'
-          : (qwenState === 'loading' ? 'Sedang mengunduh…'
+          : (qwenState === 'loading' ? (qwenCachedFlag() ? 'Sedang memuat dari penyimpanan…' : 'Sedang mengunduh…')
           : (qwenCachedFlag() ? 'Muat Farvis AI' : 'Unduh & aktifkan Farvis AI'));
         loadBtn.disabled = qwenState === 'loading' || qwenState === 'ready' || !qwenWebGPUOk();
       }
       if(delWrap) delWrap.style.display = ((qwenCachedFlag() || qwenState === 'ready') && qwenState !== 'loading') ? '' : 'none';
       var badge = $('engineBadge');
       if(badge && $('modelSelect') && $('modelSelect').value === QWEN_MODEL){
-        if(qwenState === 'loading') badge.textContent = 'Mesin aktif: Farvis AI — mengunduh ' + pct + '%';
+        if(qwenState === 'loading') badge.textContent = qwenCachedFlag()
+          ? 'Mesin aktif: Farvis AI — memuat dari penyimpanan…'
+          : 'Mesin aktif: Farvis AI — mengunduh ' + pct + '%';
         else if(qwenState === 'ready') badge.textContent = 'Mesin aktif: Farvis AI (lokal)';
       }
     }
@@ -3442,6 +3456,37 @@
         return mainThreadEngine();
       });
     }
+    /* ---------- Status "sudah terunduh" dicocokkan ke cache ASLI ----------
+       Penanda di localStorage saja tidak cukup: ia bisa hilang (data
+       situs dibersihkan sebagian) padahal file model ±2 GB masih utuh
+       di Cache Storage browser — situs lalu keliru menampilkan "belum
+       diunduh" dan terlihat mengunduh ulang dari awal. Sebaliknya,
+       penanda bisa masih ada padahal browser sudah mengosongkan cache.
+       Jadi status resmi selalu dicocokkan ke cache asli lewat
+       hasModelInCache() milik WebLLM, lalu penandanya disinkronkan dua
+       arah: cache ada → status TERSIMPAN sebagai "sudah terunduh"
+       (walau penanda sempat hilang); cache tidak ada → penanda dicabut
+       supaya tampilan jujur. Sekali terunduh, pemakaian berikutnya
+       selalu memuat dari yang tersimpan itu — tidak ada unduh ulang. */
+    var qwenCacheVerified = false;
+    function qwenVerifyCache(){
+      if(qwenCacheVerified) return Promise.resolve(qwenCachedFlag());
+      if(qwenEngine || qwenState === 'loading' || qwenState === 'ready'){
+        qwenCacheVerified = true;
+        return Promise.resolve(true);
+      }
+      return qwenLoadLib().then(function(webllm){
+        if(!webllm || typeof webllm.hasModelInCache !== 'function') return qwenCachedFlag();
+        return webllm.hasModelInCache(QWEN_MLC_ID).then(function(has){
+          qwenCacheVerified = true;
+          if(has && !qwenCachedFlag()) storageSet(QWEN_READY_STORAGE, '1');
+          if(!has && qwenCachedFlag()) storageDel(QWEN_READY_STORAGE);
+          qwenRenderStatus();
+          updateEngineBadge();
+          return !!has;
+        });
+      }).catch(function(){ return qwenCachedFlag(); });
+    }
     /* Muat mesin Qwen: unduh runtime + model (dengan progres) bila belum
        ada, atau muat dari cache browser bila sudah pernah diunduh.
        Aman dipanggil berkali-kali — panggilan bersamaan berbagi satu
@@ -3453,7 +3498,7 @@
         return Promise.reject(new Error('Browser ini tidak mendukung WebGPU, jadi Farvis AI tidak bisa jalan di sini. Coba buka FARVIS AI di Chrome/Edge versi terbaru.'));
       }
       qwenState = 'loading';
-      qwenProgress = { pct: 0, text: 'Menyiapkan…', fetchedMB: 0, totalMB: 0 };
+      qwenProgress = { pct: 0, text: qwenCachedFlag() ? 'Memuat dari penyimpanan browser…' : 'Menyiapkan…', fetchedMB: 0, totalMB: 0 };
       qwenRenderStatus();
       qwenLoading = qwenLoadLib().then(function(webllm){
         if(!webllm || typeof webllm.CreateMLCEngine !== 'function') throw new Error('Runtime otak lokal gagal dimuat dari CDN. Periksa koneksi internet, lalu coba lagi.');
@@ -3464,6 +3509,7 @@
         qwenLoading = null;
         qwenProgress.pct = 100;
         storageSet(QWEN_READY_STORAGE, '1');
+        qwenCacheVerified = true;
         qwenRenderStatus();
         /* Mesin baru menyala pun langsung dipasangi pengatur waktu
            pelepasan — kalau tidak jadi dipakai, GPU/RAM dibebaskan. */
@@ -3556,6 +3602,7 @@
     /* Dipanggil begitu model Farvis AI dipilih di pemilih model:
        unduhan otomatis dimulai dan progresnya tampil di chat. */
     function qwenOnSelected(){
+      qwenVerifyCache();
       qwenRenderStatus();
       if(qwenIsReady() || qwenState === 'loading') return;
       if(!qwenWebGPUOk()){
@@ -3589,6 +3636,7 @@
         if(qwenUnloadTimer){ clearTimeout(qwenUnloadTimer); qwenUnloadTimer = null; }
         if(qwenState !== 'loading') qwenState = 'idle';
         storageDel(QWEN_READY_STORAGE);
+        qwenCacheVerified = true;
         qwenRenderStatus();
         updateEngineBadge();
         toast('Model Farvis AI dihapus dari browser ini — ±2 GB bebas, akan diunduh lagi bila dipilih');
@@ -4829,12 +4877,17 @@
     renderKieUsage();
     refreshApiAlert();
     qwenRenderStatus();
-    /* Model tersimpan = Qwen dan modelnya SUDAH pernah diunduh: muat
-       dari cache browser supaya langsung siap & bisa offline. Belum
-       pernah diunduh → jangan unduh 2 GB hanya karena halaman dibuka;
-       unduhan otomatis mulai saat model dipilih atau dipakai. */
-    if($('modelSelect').value === QWEN_MODEL && qwenCachedFlag() && qwenWebGPUOk()){
-      qwenEnsureLoaded().catch(function(){});
+    /* Model tersimpan = Qwen: cocokkan dulu status "sudah terunduh" ke
+       cache ASLI browser (bukan cuma penanda), supaya situs selalu ingat
+       model yang sudah terunduh walau penandanya sempat hilang. Cache
+       terkonfirmasi ada → muat dari yang tersimpan itu, langsung siap &
+       bisa offline, TANPA unduh ulang. Cache tidak ada → jangan unduh
+       2 GB hanya karena halaman dibuka; unduhan otomatis mulai saat
+       model dipilih atau dipakai. */
+    if($('modelSelect').value === QWEN_MODEL && qwenWebGPUOk()){
+      qwenVerifyCache().then(function(has){
+        if(has) qwenEnsureLoaded().catch(function(){});
+      });
     }
     syncSoundLabels();
     renderProjects();
