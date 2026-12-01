@@ -3918,10 +3918,13 @@
        Begitu pembuatan dimulai, permintaannya disimpan ke localStorage.
        Halaman web tidak bisa tetap berjalan setelah tab/browser ditutup,
        jadi kalau website tertutup di tengah pembuatan (fetch terputus),
-       saat dibuka lagi permintaan itu dijalankan ulang otomatis dari awal
-       dan hasilnya muncul seperti biasa. Selama tab masih terbuka (walau
-       di background / pindah aplikasi), fetch tidak pernah dibatalkan oleh
-       pergantian tab — pembuatan tetap berjalan sampai selesai. */
+       catatannya tertinggal. Saat website dibuka lagi, catatan itu TIDAK
+       dijalankan sendiri: pengguna ditanya dulu lewat pesan di chat dan
+       pembuatan hanya berjalan kalau ia menekan tombol "Lanjutkan
+       pembuatan" — tidak ada aplikasi yang dibuat tanpa perintah.
+       Selama tab masih terbuka (walau di background / pindah aplikasi),
+       fetch tidak pernah dibatalkan oleh pergantian tab — pembuatan
+       tetap berjalan sampai selesai. */
     var PENDING_GEN_STORAGE = 'farvis-ai-pending-gen-v1';
     function savePendingGen(text, genText, isRevise, imgData){
       storageSet(PENDING_GEN_STORAGE, JSON.stringify({ text: text, genText: genText, isRevise: !!isRevise, hasImage: !!imgData, ts: Date.now() }));
@@ -4965,20 +4968,19 @@
     window.addEventListener('beforeunload', function(e){
       if(busy){ e.preventDefault(); e.returnValue = ''; }
     });
-    /* Lanjutkan pembuatan yang tertunda: kalau sesi sebelumnya tertutup di
-       tengah pembuatan, permintaannya masih tersimpan — jalankan lagi
-       otomatis sekarang dan tampilkan statusnya di chat. */
+    /* Pembuatan yang tertunda dari sesi sebelumnya: kalau sesi sebelumnya
+       tertutup di tengah pembuatan, permintaannya masih tersimpan. Itu
+       TIDAK dijalankan sendiri saat website dibuka — pengguna ditanya
+       dulu, dan pembuatan hanya berjalan kalau ia menekan tombol
+       "Lanjutkan pembuatan". Tombol "Buang" menghapus catatannya supaya
+       tidak ditanyakan lagi. Selama belum dipilih, catatannya tetap
+       tersimpan dan akan ditanyakan lagi pada kunjungan berikutnya. */
     var pendingGen = loadPendingGen();
     if(pendingGen){
-      clearPendingGen();
-      try {
-        addMsg('bot', '<p><b>Melanjutkan pembuatan aplikasi…</b></p><p>Ada pembuatan yang tertunda karena website ditutup sebelum selesai. Saya jalankan lagi permintaannya sekarang: &ldquo;' + escHtml(pendingGen.text) + '&rdquo;' + (pendingGen.hasImage ? ' <i>(Gambar lampiran dari sesi sebelumnya tidak ikut terbawa.)</i>' : '') + '</p>');
-        runGeneration(pendingGen.text, pendingGen.genText || pendingGen.text, pendingGen.isRevise && versions.length > 0, null);
-      } catch(resumeErr) {
-        addMsg('bot', '<p><b>Pembuatan tertunda belum bisa dilanjutkan otomatis.</b></p><p>Tekan tombol di bawah ini untuk menjalankan lagi permintaan: &ldquo;' + escHtml(pendingGen.text) + '&rdquo;</p>', [
-          { label: 'Lanjutkan pembuatan', solid: true, fn: function(){ runGeneration(pendingGen.text, pendingGen.genText || pendingGen.text, pendingGen.isRevise && versions.length > 0, null); } }
-        ]);
-      }
+      addMsg('bot', '<p><b>Ada pembuatan aplikasi yang belum selesai dari sesi sebelumnya.</b></p><p>Permintaannya waktu itu: &ldquo;' + escHtml(pendingGen.text) + '&rdquo; — pembuatannya terputus karena website tertutup sebelum selesai.</p><p>Saya <b>tidak menjalankannya sendiri</b>. Mau dilanjutkan sekarang, atau dibuang saja?</p>' + (pendingGen.hasImage ? '<p><i>Catatan: gambar lampiran dari sesi sebelumnya tidak ikut terbawa.</i></p>' : ''), [
+        { label: 'Lanjutkan pembuatan', solid: true, fn: function(){ clearPendingGen(); runGeneration(pendingGen.text, pendingGen.genText || pendingGen.text, pendingGen.isRevise && versions.length > 0, null); } },
+        { label: 'Buang — jangan dilanjutkan', fn: function(){ clearPendingGen(); addMsg('bot', '<p>Siap, Bos — catatan pembuatan yang tertunda tadi sudah saya buang. Tidak ada aplikasi yang dibuat. Kirim perintah baru kapan saja kalau mau membuat sesuatu.</p>'); } }
+      ]);
     }
     </script>
   </body>
