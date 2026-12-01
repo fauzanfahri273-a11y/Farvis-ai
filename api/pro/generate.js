@@ -106,6 +106,41 @@ async function callGemini(apiKey, model, instructions, userText, image) {
   return text;
 }
 
+/* Ekstrak teks jawaban dari respons Kie — tahan terhadap beberapa bentuk:
+   output_text, output[].content[].text (string atau array), amplop Kie
+   {code,msg,data}, choices (gaya Chat Completions), dan {response:{...}}. */
+function extractKieText(data) {
+  if (!data) return '';
+  if (data.data && typeof data.data === 'object') {
+    const inner = extractKieText(data.data);
+    if (inner) return inner;
+  }
+  if (typeof data.output_text === 'string' && data.output_text.trim()) return data.output_text;
+  if (typeof data.text === 'string' && data.text.trim()) return data.text;
+  if (Array.isArray(data.output)) {
+    let out = '';
+    data.output.forEach((o) => {
+      if (!o) return;
+      if (typeof o.content === 'string') { out += o.content; return; }
+      if (Array.isArray(o.content)) {
+        o.content.forEach((c) => { if (c && typeof c.text === 'string') out += c.text; });
+      } else if (typeof o.text === 'string') out += o.text;
+    });
+    if (out.trim()) return out;
+  }
+  if (Array.isArray(data.choices)) {
+    const ch = data.choices[0];
+    if (ch && ch.message && typeof ch.message.content === 'string' && ch.message.content.trim()) return ch.message.content;
+    if (ch && typeof ch.text === 'string' && ch.text.trim()) return ch.text;
+    if (ch && ch.delta && typeof ch.delta.content === 'string' && ch.delta.content.trim()) return ch.delta.content;
+  }
+  if (data.response && typeof data.response === 'object') {
+    const inner = extractKieText(data.response);
+    if (inner) return inner;
+  }
+  return '';
+}
+
 async function callKie(apiKey, instructions, userText, image) {
   const prompt = instructions + '\n\n' + userText;
   let input = prompt;
@@ -118,32 +153,91 @@ async function callKie(apiKey, instructions, userText, image) {
       ],
     }];
   }
+  /* Streaming (stream:true) — pola yang sama dengan jalur langsung di
+     browser, yang sudah terbukti jalan. Non-streaming (stream:false)
+     ternyata mengembalikan 200 tanpa teks yang bisa dibaca parser lama. */
   const r = await fetch('https://api.kie.ai/codex/v1/responses', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       'Authorization': 'Bearer ' + apiKey,
+      'Accept': 'text/event-stream',
     },
-    body: JSON.stringify({ model: 'gpt-6-2-sol', input, reasoning: { effort: 'low' }, stream: false }),
+    body: JSON.stringify({ model: 'gpt-6-2-sol', input, reasoning: { effort: 'low' }, stream: true }),
   });
-  const data = await r.json().catch(() => null);
+  const contentType = (r.headers && r.headers.get && r.headers.get('content-type')) || '';
   if (!r.ok) {
-    const raw = data && (data.error || data.message);
+    const data = await r.json().catch(() => null);
+    const raw = data && (data.error || data.message || data.msg);
     const msg = (typeof raw === 'string' ? raw : raw ? JSON.stringify(raw) : null) ||
       ('Kie.ai membalas error (' + r.status + ')');
     const err = new Error(msg);
     err.status = r.status;
     throw err;
   }
-  if (data && typeof data.output_text === 'string' && data.output_text) return data.output_text;
-  if (data && Array.isArray(data.output)) {
-    const text = data.output
-      .flatMap((o) => o.content || [])
-      .map((c) => c.text || '')
-      .join('');
-    if (text) return text;
+  if (contentType.indexOf('text/event-stream') !== -1 && r.body && r.body.getReader) {
+    const reader = r.body.getReader();
+    const decoder = new TextDecoder('utf-8');
+    let buffer = '';
+    let fullText = '';
+    let finalResponse = null;
+    let streamError = null;
+    const handleData = (payload) => {
+      if (!payload || payload === '[DONE]') return;
+      let ev = null;
+      try { ev = JSON.parse(payload); } catch (e) { return; }
+      if (!ev) return;
+      if (ev.type === 'response.output_text.delta' && typeof ev.delta === 'string') fullText += ev.delta;
+      else if (ev.type === 'response.output_text.done' && typeof ev.text === 'string' && !fullText) fullText = ev.text;
+      else if (ev.type === 'response.completed' && ev.response) finalResponse = ev.response;
+      else if (ev.type === 'response.failed') {
+        const fe = ev.response && ev.response.error;
+        streamError = new Error('GPT-6.2 Sol gagal menyelesaikan permintaan' + (fe && fe.message ? ': ' + String(fe.message).slice(0, 180) : '.'));
+      } else if (ev.type === 'error') {
+        streamError = new Error('GPT-6.2 Sol membalas error saat streaming' + (ev.message ? ': ' + String(ev.message).slice(0, 180) : '.'));
+      } else if (Array.isArray(ev.choices)) {
+        const ch = ev.choices[0] && ev.choices[0].delta && ev.choices[0].delta.content;
+        if (typeof ch === 'string' && ch) fullText += ch;
+      }
+    };
+    const handleBlock = (block) => {
+      block.split('\n').forEach((line) => {
+        const ln = line.trim();
+        if (ln.indexOf('data:') === 0) handleData(ln.slice(5).trim());
+      });
+    };
+    for (;;) {
+      const res = await reader.read();
+      if (res.done) { buffer += decoder.decode(); break; }
+      buffer += decoder.decode(res.value, { stream: true }).replace(/\r\n/g, '\n');
+      let idx = buffer.indexOf('\n\n');
+      while (idx !== -1) {
+        handleBlock(buffer.slice(0, idx));
+        buffer = buffer.slice(idx + 2);
+        idx = buffer.indexOf('\n\n');
+      }
+    }
+    if (buffer.trim()) handleBlock(buffer);
+    if (streamError) throw streamError;
+    if (fullText) return fullText;
+    if (finalResponse) {
+      const t = extractKieText(finalResponse);
+      if (t) return t;
+    }
+    throw new Error('Kie.ai tidak mengembalikan jawaban.');
   }
-  if (data && typeof data.text === 'string' && data.text) return data.text;
+  /* Bukan SSE (JSON biasa): ekstrak dengan parser yang sama. */
+  const data = await r.json().catch(() => null);
+  const t = extractKieText(data);
+  if (t) return t;
+  const code = data && typeof data.code !== 'undefined' ? data.code : null;
+  const msg = data && (data.msg || data.message);
+  if (code !== null && code !== 200) {
+    throw new Error(typeof msg === 'string' && msg ? msg : ('Kie.ai membalas error (' + code + ')'));
+  }
+  if (data && data.status && data.status !== 'completed') {
+    throw new Error('Kie.ai belum selesai menjawab (status: ' + String(data.status) + ') — coba lagi sebentar lagi.');
+  }
   throw new Error('Kie.ai tidak mengembalikan jawaban.');
 }
 
