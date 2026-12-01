@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:," />
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
     <title>FARVIS AI</title>
     <style>
       button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]), textarea { min-height: 2.25rem; }
@@ -266,6 +267,28 @@
         opacity:0;
       }
       .intro.go .intro-hint{ animation:introFade 1s ease-out 1.2s both; }
+      /* ---------- Ajakan login Google di intro (opsional, bisa dilewati) ----------
+         Zona ini SENGAJA selalu terlihat (opacity 1, hanya bergeser naik
+         saat animasi intro jalan): tombol di dalamnya adalah kontrol yang
+         harus bisa diketuk sejak intro tampil, tidak boleh menunggu
+         animasi selesai. */
+      .intro-login-zone{
+        position:relative; margin-top:20px; padding:0 16px;
+        display:flex; flex-direction:column; align-items:center; gap:9px;
+      }
+      .intro.go .intro-login-zone{ animation:introZoneIn 1s ease-out 1.25s both; }
+      @keyframes introZoneIn{ 0%{ transform:translateY(14px); } 100%{ transform:translateY(0); } }
+      .intro-login-btn{
+        display:inline-flex; align-items:center; gap:9px; min-height:40px; padding:8px 18px;
+        border-radius:999px; border:1px solid rgba(255,255,255,.35); background:#fff; color:#1f2430;
+        font-size:13.5px; font-weight:600; cursor:pointer; box-shadow:0 6px 22px rgba(0,0,0,.35);
+      }
+      .intro-login-btn svg{ width:17px; height:17px; flex:none; }
+      .intro-login-btn:hover{ background:#eef2f7; }
+      .intro-login-note{ font-size:11.5px; color:rgba(169,189,224,.85); text-align:center; line-height:1.5; max-width:300px; }
+      @media (prefers-reduced-motion: reduce){
+        .intro.go .intro-login-zone{ animation:none; }
+      }
       @keyframes introGlow{ 0%{ transform:translate(-50%,-50%) scale(.35); opacity:0; } 45%{ opacity:1; } 100%{ transform:translate(-50%,-50%) scale(1); opacity:.9; } }
       @keyframes introPop{ 0%{ transform:scale(.6); opacity:0; } 100%{ transform:scale(1); opacity:1; } }
       @keyframes introFade{ 0%{ opacity:0; transform:translateY(14px); } 100%{ opacity:1; transform:translateY(0); } }
@@ -285,6 +308,11 @@
       <div class="intro-name">FARVIS AI</div>
       <div class="intro-sub">SMART AI ASSISTANT</div>
       <div class="intro-dev">Fachri Fauzan</div>
+      <div class="intro-login-zone" id="introLoginZone">
+        <div class="gis-slot" id="gisBtnIntro"></div>
+        <button class="intro-login-btn" id="btnIntroLogin" type="button" style="display:none"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.9-.1-1.5-.3-2.2H12v4.3h6.5c-.1 1.1-.8 2.7-2.4 3.8l3.7 2.9c2.3-2.1 3.7-5.2 3.7-9z"/><path fill="#34A853" d="M12 24c3.2 0 5.9-1.1 7.9-2.9l-3.7-2.9c-1 .7-2.4 1.2-4.2 1.2-3.2 0-5.9-2.1-6.8-5l-3.9 3C3.3 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.2 14.4c-.2-.7-.4-1.5-.4-2.4s.1-1.7.4-2.4l-3.9-3C.5 8.2 0 10 0 12s.5 3.8 1.3 5.4l3.9-3z"/><path fill="#EA4335" d="M12 4.7c1.8 0 3 .8 3.7 1.4l3.3-3.2C17.9 1.1 15.2 0 12 0 7.3 0 3.3 2.7 1.3 6.6l3.9 3c.9-2.8 3.6-4.9 6.8-4.9z"/></svg><span>Login dengan Google</span></button>
+        <div class="intro-login-note" id="introLoginNote">Opsional — boleh dilewati, website tetap bisa dipakai tanpa login.</div>
+      </div>
       <div class="intro-hint">Ketuk untuk melewati</div>
     </div>
     <script>
@@ -908,6 +936,26 @@
       <div class="drawer-sec">PROYEK TERSIMPAN</div>
       <div id="drawerProjects"></div>
       <button class="drawer-item" id="btnDrawerNew"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Proyek baru</button>
+      <div class="drawer-sec">AKUN GOOGLE</div>
+      <div class="google-box" id="googleBox">
+        <div id="googleLoggedOut">
+          <div class="gis-slot" id="gisBtnDrawer"></div>
+          <button class="google-btn" id="btnGoogleLogin" type="button" style="display:none"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.9-.1-1.5-.3-2.2H12v4.3h6.5c-.1 1.1-.8 2.7-2.4 3.8l3.7 2.9c2.3-2.1 3.7-5.2 3.7-9z"/><path fill="#34A853" d="M12 24c3.2 0 5.9-1.1 7.9-2.9l-3.7-2.9c-1 .7-2.4 1.2-4.2 1.2-3.2 0-5.9-2.1-6.8-5l-3.9 3C3.3 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.2 14.4c-.2-.7-.4-1.5-.4-2.4s.1-1.7.4-2.4l-3.9-3C.5 8.2 0 10 0 12s.5 3.8 1.3 5.4l3.9-3z"/><path fill="#EA4335" d="M12 4.7c1.8 0 3 .8 3.7 1.4l3.3-3.2C17.9 1.1 15.2 0 12 0 7.3 0 3.3 2.7 1.3 6.6l3.9 3c.9-2.8 3.6-4.9 6.8-4.9z"/></svg><span>Login dengan Google</span></button>
+          <p class="google-note" id="googleNote">Login opsional — nama &amp; foto Google tampil di profil. Website tetap bisa dipakai tanpa login.</p>
+        </div>
+        <div id="googleLoggedIn" style="display:none">
+          <div class="google-user">
+            <span class="google-ava" id="googleAva"></span>
+            <div class="google-uinfo">
+              <div class="google-uname" id="googleUName"></div>
+              <div class="google-uemail" id="googleUEmail"></div>
+            </div>
+          </div>
+          <div class="api-btn-row">
+            <button class="row-btn" id="btnGoogleLogout" type="button">Keluar — ganti akun</button>
+          </div>
+        </div>
+      </div>
       <div class="drawer-sec">PENGATURAN</div>
       <div class="api-box" id="apiBox">
               <div class="acc-section" id="accGemini">
@@ -935,6 +983,21 @@
                   <div class="api-status" id="kieKeyStatus">Kunci GPT-6.2 Sol belum disimpan.</div>
                   <div class="api-btn-row">
                     <button class="row-btn" id="btnClearKieKey" type="button">Hapus kunci GPT-6.2 Sol tersimpan</button>
+                  </div>
+                </div>
+              </div>
+              <div class="acc-section" id="accGoogle">
+                <button class="acc-head" id="accGoogleHead" type="button" aria-expanded="false" aria-controls="accGoogleBody">
+                  <span class="acc-title">Login Google — Client ID</span>
+                  <span class="acc-short" id="googleShortStatus">Belum diisi</span>
+                  <span class="acc-chev" aria-hidden="true">v</span>
+                </button>
+                <div class="acc-body" id="accGoogleBody" hidden>
+                  <input type="text" id="googleClientId" placeholder="Tempel Client ID Google di sini — tersimpan di browser ini" autocomplete="off" />
+                  <div class="api-status" id="googleClientIdStatus">Client ID belum disimpan — tombol login menampilkan petunjuk ini.</div>
+                  <p class="api-status">Buat gratis di Google Cloud Console → API &amp; Layanan → Kredensial → Buat Client ID OAuth (aplikasi Web), lalu tambahkan alamat website ini sebagai JavaScript origin yang diizinkan.</p>
+                  <div class="api-btn-row">
+                    <button class="row-btn" id="btnClearGoogleId" type="button">Hapus Client ID tersimpan</button>
                   </div>
                 </div>
               </div>
@@ -1007,6 +1070,7 @@
         </div>
         <input type="file" id="profileFile" hidden accept="image/*" />
         <p class="modal-text" style="margin:12px 0 16px">Foto dan nama tersimpan di browser ini, dan tampil di header serta pesan chat.</p>
+        <p class="modal-text" id="profileGoogleNote" style="display:none;margin:-6px 0 16px">Kamu sedang login Google — nama &amp; foto yang tampil berasal dari akun Google. Keluar dari menu samping untuk kembali ke profil manual ini.</p>
         <div class="modal-row">
           <button class="row-btn" id="btnProfileCancel" type="button">Batal</button>
           <button class="row-btn blue" id="btnProfileSave" type="button">Simpan</button>
@@ -1225,6 +1289,28 @@
       .acc-body{ padding-bottom:8px; }
       .acc-body[hidden]{ display:none; }
       @media (prefers-reduced-motion: reduce){ .acc-chev{ transition:none; } }
+      /* ---------- Login Google (Google Identity Services) ---------- */
+      .google-box{ border:1px dashed var(--line); border-radius:12px; padding:11px; background:rgba(10,17,34,.85); margin:0 2px; }
+      .google-btn{
+        display:flex; align-items:center; justify-content:center; gap:10px; width:100%; min-height:42px;
+        padding:9px 14px; border-radius:999px; border:1px solid rgba(255,255,255,.25); background:#fff;
+        color:#1f2430; font-size:14px; font-weight:600; cursor:pointer;
+      }
+      .google-btn svg{ width:18px; height:18px; flex:none; }
+      .google-btn:hover{ background:#eef2f7; }
+      .gis-slot{ display:flex; justify-content:center; }
+      .gis-slot:empty{ display:none; }
+      .google-note{ font-size:12px; color:var(--ink3); line-height:1.5; margin:8px 2px 0; }
+      .google-user{ display:flex; align-items:center; gap:10px; }
+      .google-ava{
+        width:40px; height:40px; border-radius:50%; overflow:hidden; flex:none;
+        background:linear-gradient(135deg,#0ea5e9,#7c3aed); color:#fff;
+        display:flex; align-items:center; justify-content:center; font-weight:700; font-size:16px;
+      }
+      .google-ava img{ width:100%; height:100%; object-fit:cover; display:block; }
+      .google-uinfo{ min-width:0; }
+      .google-uname{ font-size:14.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      .google-uemail{ font-size:12px; color:var(--ink3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     </style>
 
     <script>
@@ -1530,16 +1616,33 @@
     var PROFILE_STORAGE = 'farvis-ai-profile';
     var profile = { name: 'F', photo: '' };
     var pendingPhoto = null;
+    /* ---------- Login Google (opsional, Google Identity Services) ----------
+       Login TIDAK pernah menghalangi pemakaian website: ia hanya menimpa
+       nama & foto yang tampil di profil pengguna (header + gelembung pesan
+       pengguna) selama login aktif. Client ID dibuat sendiri oleh pemilik
+       di Google Cloud Console dan disimpan seperti kunci API; profil
+       Google (nama, email, foto) disimpan di browser dan diingat, jadi
+       tidak perlu login ulang tiap membuka website. */
+    var GOOGLE_ID_STORAGE = 'farvis-ai-google-client-id';
+    var GOOGLE_PROFILE_STORAGE = 'farvis-ai-google-profile';
+    var googleUser = null;
+    var gisReady = false;
+    var gisClientId = '';
+    /* Nama & foto yang TAMPIL: profil Google menimpa profil manual selama
+       login Google aktif; profil manual kembali tampil setelah keluar. */
+    function displayName(){ return (googleUser && googleUser.name) ? googleUser.name : profile.name; }
+    function displayPhoto(){ return (googleUser && googleUser.picture) ? googleUser.picture : profile.photo; }
     function profileInitial(){
-      var n = (profile.name || '').trim();
+      var n = (displayName() || '').trim();
       return n ? n.charAt(0).toUpperCase() : 'F';
     }
     function fillAvatar(el){
       /* Avatar PENGGUNA: foto/inisial dari profil pengguna. Hanya untuk tombol profil di header dan gelembung pesan milik pengguna. */
       el.innerHTML = '';
-      if(profile.photo){
+      var photo = displayPhoto();
+      if(photo){
         var im = document.createElement('img');
-        im.src = profile.photo; im.alt = '';
+        im.src = photo; im.alt = '';
         el.appendChild(im);
       } else {
         el.textContent = profileInitial();
@@ -1557,7 +1660,7 @@
       var head = $('btnProfile');
       if(head){
         fillAvatar(head);
-        head.setAttribute('aria-label', 'Profil ' + profile.name + ' — ketuk untuk mengubah foto dan nama');
+        head.setAttribute('aria-label', 'Profil ' + displayName() + ' — ketuk untuk mengubah foto dan nama');
       }
       var whos = document.querySelectorAll('.msg.user .who');
       for(var i = 0; i < whos.length; i++) fillAvatar(whos[i]);
@@ -1601,6 +1704,154 @@
       applyProfile();
       closeProfile();
       toast('Profil disimpan — berlaku untuk avatar kamu saja, bukan avatar FARVIS AI');
+    }
+
+    /* ---------- Login Google: mesin (Google Identity Services) ---------- */
+    function getGoogleClientId(){
+      var el = $('googleClientId');
+      if(el && el.value.trim()) return el.value.trim();
+      return storageGet(GOOGLE_ID_STORAGE) || '';
+    }
+    function gisAvailable(){ return !!(window.google && google.accounts && google.accounts.id); }
+    function decodeJwtPayload(token){
+      var part = String(token || '').split('.')[1];
+      if(!part) throw new Error('token tidak valid');
+      var b64 = part.replace(/-/g, '+').replace(/_/g, '/');
+      while(b64.length % 4) b64 += '=';
+      var json = decodeURIComponent(atob(b64).split('').map(function(c){
+        return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+      }).join(''));
+      return JSON.parse(json);
+    }
+    function onGoogleCredential(resp){
+      /* Token dari Google hanya dibaca isinya (nama, email, foto) untuk
+         tampilan profil di browser ini — tidak ada server yang memeriksa
+         atau menyimpan apa pun. */
+      try {
+        var p = decodeJwtPayload(resp && resp.credential);
+        googleUser = {
+          name: String(p.name || ''),
+          email: String(p.email || ''),
+          picture: String(p.picture || '')
+        };
+        storageSet(GOOGLE_PROFILE_STORAGE, JSON.stringify(googleUser));
+        applyProfile();
+        updateGoogleUI();
+        toast('Login berhasil — halo, ' + (googleUser.name || 'Bos') + '!');
+        var ie = $('intro');
+        if(ie && !ie.classList.contains('hide')) dismissIntro();
+      } catch(e) {
+        toast('Login Google gagal dibaca — coba lagi');
+      }
+    }
+    function setupGoogleButtons(){
+      var cid = getGoogleClientId();
+      if(!cid || !gisAvailable()){ updateGoogleUI(); return; }
+      if(gisReady && gisClientId === cid){ updateGoogleUI(); return; }
+      try {
+        google.accounts.id.initialize({ client_id: cid, callback: onGoogleCredential, auto_select: false });
+        var opts = { theme: 'filled_black', size: 'medium', text: 'signin_with', shape: 'pill' };
+        var d = $('gisBtnDrawer');
+        if(d){ d.innerHTML = ''; var od = Object.assign({}, opts, { width: 248 }); google.accounts.id.renderButton(d, od); }
+        var isl = $('gisBtnIntro');
+        if(isl && document.body.contains(isl)){ isl.innerHTML = ''; var oi = Object.assign({}, opts, { width: 232 }); google.accounts.id.renderButton(isl, oi); }
+        gisReady = true;
+        gisClientId = cid;
+      } catch(e) { gisReady = false; }
+      updateGoogleUI();
+    }
+    function updateGoogleUI(){
+      var cid = getGoogleClientId();
+      var gisOn = gisReady && !!cid;
+      var short = $('googleShortStatus');
+      if(short) short.textContent = cid ? 'Sudah diisi' : 'Belum diisi';
+      var st = $('googleClientIdStatus');
+      if(st){
+        if(cid){
+          st.textContent = 'Client ID tersimpan di browser ini — tombol "Login dengan Google" aktif di menu Akun Google.';
+          st.className = 'api-status ok';
+        } else {
+          st.textContent = 'Client ID belum disimpan — tombol login menampilkan petunjuk ini.';
+          st.className = 'api-status';
+        }
+      }
+      var note = $('googleNote');
+      if(note) note.textContent = cid
+        ? 'Login opsional — nama & foto Google tampil di profil. Website tetap bisa dipakai tanpa login.'
+        : 'Client ID Google belum diisi — ketuk tombol di atas untuk petunjuknya, lalu isi Client ID di Pengaturan di bawah.';
+      var out = $('googleLoggedOut'), inn = $('googleLoggedIn');
+      if(googleUser){
+        if(out) out.style.display = 'none';
+        if(inn){
+          inn.style.display = '';
+          $('googleUName').textContent = googleUser.name || 'Akun Google';
+          $('googleUEmail').textContent = googleUser.email || '';
+          var av = $('googleAva');
+          av.innerHTML = '';
+          if(googleUser.picture){
+            var im = document.createElement('img');
+            im.src = googleUser.picture; im.alt = '';
+            av.appendChild(im);
+          } else {
+            av.textContent = (googleUser.name || 'G').charAt(0).toUpperCase();
+          }
+        }
+      } else {
+        if(out) out.style.display = '';
+        if(inn) inn.style.display = 'none';
+        var fb = $('btnGoogleLogin');
+        if(fb) fb.style.display = gisOn ? 'none' : '';
+        var slot = $('gisBtnDrawer');
+        if(slot) slot.style.display = gisOn ? '' : 'none';
+      }
+      /* Zona login di intro: tombol resmi Google bila siap, tombol
+         cadangan bila belum; kalau sudah login tampilkan namanya saja. */
+      var ifb = $('btnIntroLogin'), islot = $('gisBtnIntro'), inote = $('introLoginNote');
+      if(googleUser){
+        if(ifb) ifb.style.display = 'none';
+        if(islot) islot.style.display = 'none';
+        if(inote) inote.textContent = 'Masuk sebagai ' + (googleUser.name || 'akun Google');
+      } else {
+        if(ifb) ifb.style.display = gisOn ? 'none' : '';
+        if(islot) islot.style.display = gisOn ? '' : 'none';
+      }
+      var pn = $('profileGoogleNote');
+      if(pn) pn.style.display = googleUser ? '' : 'none';
+    }
+    function loadGoogleProfile(){
+      try {
+        var g = JSON.parse(storageGet(GOOGLE_PROFILE_STORAGE) || 'null');
+        if(g && (g.name || g.email)){
+          googleUser = { name: String(g.name || ''), email: String(g.email || ''), picture: String(g.picture || '') };
+        }
+      } catch(e) {}
+      applyProfile();
+      updateGoogleUI();
+    }
+    function googleLogout(){
+      googleUser = null;
+      storageDel(GOOGLE_PROFILE_STORAGE);
+      if(gisAvailable()){ try { google.accounts.id.disableAutoSelect(); } catch(e) {} }
+      applyProfile();
+      updateGoogleUI();
+      toast('Sudah keluar — profil kembali ke profil manual');
+    }
+    function googleLoginFallback(){
+      /* Tombol cadangan (dipakai selama tombol resmi Google belum
+         tergambar — mis. Client ID kosong atau pustaka Google belum
+         termuat). Tidak pernah menghalangi pemakaian website. */
+      var cid = getGoogleClientId();
+      if(!cid){
+        openDrawer();
+        setKeySection(true, 'google');
+        var inp = $('googleClientId');
+        if(inp) inp.focus();
+        toast('Isi Client ID Google dulu di Pengaturan — buat gratis di Google Cloud Console');
+        return;
+      }
+      setupGoogleButtons();
+      if(!gisReady){ toast('Layanan login Google belum termuat — cek koneksi internet, lalu coba lagi'); return; }
+      toast('Tombol login resmi Google ada di bagian Akun Google di atas — silakan ketuk tombolnya');
     }
 
     function currentVer(){ return versions[cur] || null; }
@@ -1747,8 +1998,11 @@
     }
 
     /* ---------- Accordion kunci API di drawer (buka-tutup) ---------- */
+    function keySectionId(which){
+      return which === 'kie' ? 'accKie' : (which === 'google' ? 'accGoogle' : 'accGemini');
+    }
     function setKeySection(open, which){
-      var sec = $(which === 'kie' ? 'accKie' : 'accGemini');
+      var sec = $(keySectionId(which));
       if(!sec) return;
       var body = sec.querySelector('.acc-body');
       var head = sec.querySelector('.acc-head');
@@ -1756,7 +2010,7 @@
       else { sec.classList.remove('open'); if(body) body.hidden = true; if(head) head.setAttribute('aria-expanded', 'false'); }
     }
     function toggleKeySection(which){
-      var sec = $(which === 'kie' ? 'accKie' : 'accGemini');
+      var sec = $(keySectionId(which));
       if(!sec) return;
       setKeySection(!sec.classList.contains('open'), which);
     }
@@ -4612,6 +4866,41 @@
     document.addEventListener('keydown', function(e){ if(e.key === 'Escape'){ closeDrawer(); closeConfirm(); closeProfile(); } });
     var gemHeadEl = $('accGeminiHead'); if(gemHeadEl) gemHeadEl.addEventListener('click', function(){ toggleKeySection('gemini'); });
     var kieHeadEl = $('accKieHead'); if(kieHeadEl) kieHeadEl.addEventListener('click', function(){ toggleKeySection('kie'); });
+    var googleHeadEl = $('accGoogleHead'); if(googleHeadEl) googleHeadEl.addEventListener('click', function(){ toggleKeySection('google'); });
+    $('googleClientId').addEventListener('input', function(){
+      var v = this.value.trim();
+      if(v) storageSet(GOOGLE_ID_STORAGE, v); else storageDel(GOOGLE_ID_STORAGE);
+      setupGoogleButtons();
+      updateGoogleUI();
+    });
+    $('btnClearGoogleId').addEventListener('click', function(){
+      $('googleClientId').value = '';
+      storageDel(GOOGLE_ID_STORAGE);
+      var gd = $('gisBtnDrawer'); if(gd) gd.innerHTML = '';
+      var gi = $('gisBtnIntro'); if(gi) gi.innerHTML = '';
+      gisReady = false; gisClientId = '';
+      updateGoogleUI();
+      toast('Client ID Google dihapus dari browser ini');
+    });
+    $('btnGoogleLogin').addEventListener('click', googleLoginFallback);
+    $('btnGoogleLogout').addEventListener('click', googleLogout);
+    var introLoginBtn = $('btnIntroLogin');
+    if(introLoginBtn) introLoginBtn.addEventListener('click', function(e){
+      /* Ketukan pada ajakan login TIDAK menutup intro — intro hanya
+         tertutup lewat ketukan di luar tombol ini atau otomatis. */
+      e.stopPropagation();
+      if(!getGoogleClientId()){
+        var inote = $('introLoginNote');
+        if(inote) inote.textContent = 'Client ID belum diisi — isi nanti di Menu → Pengaturan → Login Google. Login ini opsional; ketuk di mana saja untuk langsung masuk.';
+        return;
+      }
+      setupGoogleButtons();
+      if(gisReady){
+        var inote2 = $('introLoginNote');
+        if(inote2) inote2.textContent = 'Ketuk tombol "Login dengan Google" di atas untuk masuk — atau ketuk di mana saja untuk melewati.';
+      }
+      else toast('Layanan login Google belum termuat — cek koneksi internet');
+    });
     $('apiKey').addEventListener('input', function(){
       var k = this.value.trim();
       if(k) storageSet(API_KEY_STORAGE, k); else storageDel(API_KEY_STORAGE);
@@ -4927,6 +5216,20 @@
     var savedKieKey = storageGet(KIE_KEY_STORAGE);
     if(savedKieKey){ $('kieKey').value = savedKieKey; }
     loadProfile();
+    var savedGoogleId = storageGet(GOOGLE_ID_STORAGE);
+    if(savedGoogleId){ $('googleClientId').value = savedGoogleId; }
+    loadGoogleProfile();
+    setupGoogleButtons();
+    /* Pustaka Google dimuat async — coba lagi berkala sebentar sampai
+       tombol login resmi tergambar (berhenti sendiri begitu siap). */
+    if(!gisReady){
+      var gisTries = 0;
+      var gisTimer = setInterval(function(){
+        gisTries++;
+        if(gisReady || gisTries >= 16){ clearInterval(gisTimer); return; }
+        setupGoogleButtons();
+      }, 500);
+    }
     var restoredSave = restoreAutoSave();
     if(getApiKey().length > 10 && $('modelSelect').value === 'local') $('modelSelect').value = 'gemini-3.5-flash-lite';
     if(getKieKey().length > 10 && $('modelSelect').value === 'local') $('modelSelect').value = KIE_MODEL;
