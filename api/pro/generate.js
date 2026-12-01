@@ -142,28 +142,26 @@ function extractKieText(data) {
 }
 
 async function callKie(apiKey, instructions, userText, image) {
-  const prompt = instructions + '\n\n' + userText;
-  let input = prompt;
+  /* Bentuk permintaan disamakan PERSIS dengan jalur langsung di browser yang
+     sudah terbukti jalan: tanpa header Accept (Kie menolaknya dengan 406),
+     instructions sebagai field terpisah, input sebagai array pesan. */
+  const content = [{ type: 'input_text', text: userText }];
   if (image && image.data) {
-    input = [{
-      role: 'user',
-      content: [
-        { type: 'input_text', text: prompt },
-        { type: 'input_image', image_url: 'data:' + (image.mimeType || 'image/png') + ';base64,' + image.data },
-      ],
-    }];
+    content.push({ type: 'input_image', image_url: 'data:' + (image.mimeType || 'image/png') + ';base64,' + image.data });
   }
-  /* Streaming (stream:true) — pola yang sama dengan jalur langsung di
-     browser, yang sudah terbukti jalan. Non-streaming (stream:false)
-     ternyata mengembalikan 200 tanpa teks yang bisa dibaca parser lama. */
   const r = await fetch('https://api.kie.ai/codex/v1/responses', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       'Authorization': 'Bearer ' + apiKey,
-      'Accept': 'text/event-stream',
     },
-    body: JSON.stringify({ model: 'gpt-6-2-sol', input, reasoning: { effort: 'low' }, stream: true }),
+    body: JSON.stringify({
+      model: 'gpt-6-2-sol',
+      instructions,
+      input: [{ role: 'user', content }],
+      reasoning: { effort: 'low' },
+      stream: true,
+    }),
   });
   const contentType = (r.headers && r.headers.get && r.headers.get('content-type')) || '';
   if (!r.ok) {
