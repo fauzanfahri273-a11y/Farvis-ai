@@ -2552,6 +2552,7 @@
         '<div class="fp-list">' + rows + '</div>' +
         '<div class="fp-note"><p>' + fpNoteFor(states, mode) + '</p></div>';
     }
+    var fpLastKey = '';
     function renderChatFileProgress(){
       if(!genTypingEl) return;
       if(!document.contains(genTypingEl)){ stopChatFileProgress(); return; }
@@ -2559,22 +2560,30 @@
          kuota / kunci (tidak lagi mengandung indikator mengetik dan
          pembuatan sudah tidak berjalan). */
       if(!generating && !liveGen) return;
+      var raw = liveGen ? liveGen.raw : genLastRaw;
+      /* Lewati render bila aliran kode belum berubah sejak render
+         terakhir — memindai ulang seluruh aliran tiap 350 ms walau
+         belum ada token baru hanya membebani HP. */
+      var fpKey = (raw ? raw.length : 0) + '|' + (generating ? '1' : '0');
+      if(fpKey === fpLastKey) return;
+      fpLastKey = fpKey;
       var wrap = genTypingEl.querySelector('.fp-wrap');
       if(!wrap){
         wrap = document.createElement('div');
         wrap.className = 'fp-wrap';
         genTypingEl.appendChild(wrap);
       }
-      var raw = liveGen ? liveGen.raw : genLastRaw;
       wrap.innerHTML = fpBlockHTML(fpStatesFor(raw), 'live');
     }
     function startChatFileProgress(){
+      fpLastKey = '';
       renderChatFileProgress();
       if(genFileTimer) return;
       genFileTimer = setInterval(renderChatFileProgress, 350);
     }
     function stopChatFileProgress(){
       if(genFileTimer){ clearInterval(genFileTimer); genFileTimer = null; }
+      fpLastKey = '';
     }
     function fpFinalBlockHTML(code){
       return '<div class="fp-wrap">' + fpBlockHTML(fpStatesFinal(code), 'done') + '</div>';
@@ -2588,9 +2597,13 @@
     function renderLiveCode(force){
       if(!liveGen) return;
       var now = Date.now();
-      if(!force && now - (liveGen.lastRender || 0) < 160){
+      /* Aliran otak lokal dirender lebih jarang (500 ms): tiap render
+         memindai & menggambar ulang seluruh kode yang sudah terkumpul,
+         dan di HP itu berebut CPU dengan inferensi lokal itu sendiri. */
+      var gap = liveGen.local ? 500 : 160;
+      if(!force && now - (liveGen.lastRender || 0) < gap){
         if(!liveGen.pending){
-          liveGen.pending = setTimeout(function(){ if(liveGen){ liveGen.pending = null; renderLiveCode(true); } }, 170);
+          liveGen.pending = setTimeout(function(){ if(liveGen){ liveGen.pending = null; renderLiveCode(true); } }, gap + 10);
         }
         return;
       }
@@ -2605,7 +2618,13 @@
     function renderCode(){
       if(liveGen && !editing){
         var liveSrc = liveTabContent();
-        $('codeView').innerHTML = highlight(liveSrc);
+        /* Aliran otak lokal tampil sebagai teks polos selama menulis:
+           mewarnai ulang seluruh kode (ribuan <span>) tiap potongan
+           token membuat HP ngelag selagi model lokal bekerja.
+           Pewarnaan sintaks penuh tetap dilakukan sekali di akhir,
+           saat kode final ditampilkan. */
+        if(liveGen.local) $('codeView').textContent = liveSrc;
+        else $('codeView').innerHTML = highlight(liveSrc);
         var liveLines = liveSrc.split('\n').length, lg = '';
         for(var li = 1; li <= liveLines; li++) lg += li + '\n';
         $('codeGutter').textContent = lg;
@@ -3306,7 +3325,7 @@
         else if(qwenState === 'loading') st.textContent = (qwenCachedFlag() ? 'Memuat model dari penyimpanan browser…' : 'Mengunduh model…') + (sizeTxt ? ' (' + sizeTxt + ')' : '') + ' Jangan tutup halaman selama proses berjalan.';
         else if(qwenState === 'error') st.textContent = 'Pemuatan terakhir gagal. Periksa koneksi internet, lalu coba lagi — bagian yang sudah terunduh biasanya dilanjutkan dari cache browser.';
         else if(!qwenWebGPUOk()) st.textContent = 'Browser ini tidak mendukung WebGPU, jadi Farvis AI belum bisa jalan di sini. Coba Chrome/Edge versi terbaru.';
-        else if(qwenCachedFlag()) st.textContent = 'Model sudah terunduh di browser ini. Pilih model Farvis AI di pemilih model untuk memakainya — tidak perlu unduh ulang.';
+        else if(qwenCachedFlag()) st.textContent = 'Model sudah terunduh di browser ini. Mesinnya dimatikan otomatis saat tidak dipakai supaya HP tetap ringan — mesin menyala lagi otomatis begitu Farvis AI dipakai, tanpa unduh ulang.';
         else st.textContent = 'Model AI lokal ±2 GB yang jalan di browser ini. Diunduh otomatis sekali saat pertama dipilih, lalu bisa dipakai offline.';
         st.className = 'api-status' + (qwenState === 'ready' ? ' ok' : '');
       }
@@ -3327,6 +3346,100 @@
         else if(qwenState === 'ready') badge.textContent = 'Mesin aktif: Farvis AI (lokal)';
       }
     }
+    /* ---------- Mesin lokal ringan di HP ----------
+       Model & kemampuannya TIDAK diubah sama sekali (tetap
+       Qwen2.5-Coder-3B-Instruct q4f16 yang sama). Yang diubah hanya
+       CARA menjalankannya supaya HP tidak ngelag:
+       1) Inferensi jalan di Web Worker khusus (CreateWebWorkerMLCEngine),
+          bukan di thread utama — thread utama bebas menggambar halaman,
+          jadi layar tetap responsif selagi model berpikir/menulis.
+          Kalau worker gagal dibuat (browser lama / WebGPU tidak ada di
+          worker), otomatis jatuh ke mesin thread utama seperti
+          sebelumnya; tidak ada kemampuan yang dikurangi.
+       2) Mesin yang menyala memakan RAM/GPU terus walau menganggur.
+          Setelah 2 menit tidak dipakai, 4 detik setelah pengguna pindah
+          ke model lain, atau 1 menit setelah tab disembunyikan, mesin
+          DIMATIKAN dari GPU dan worker ditutup — RAM/GPU bebas, HP
+          ringan lagi. File model tetap tersimpan di browser, jadi
+          pemakaian berikutnya menyala lagi dari cache dalam beberapa
+          detik, tanpa unduh ulang. */
+    var qwenWorker = null;
+    var qwenInWorker = false;
+    var qwenUnloadTimer = null;
+    var QWEN_IDLE_UNLOAD_MS = 120000;
+    function qwenArmUnload(delay){
+      if(qwenUnloadTimer) clearTimeout(qwenUnloadTimer);
+      qwenUnloadTimer = setTimeout(function(){
+        qwenUnloadTimer = null;
+        if(!qwenEngine) return;
+        /* Sedang dipakai → tunda pelepasan, periksa lagi nanti. */
+        if(qwenInflight || generating || chatBusy){ qwenArmUnload(30000); return; }
+        qwenUnloadEngine();
+      }, delay);
+    }
+    function qwenUnloadEngine(){
+      var eng = qwenEngine, wk = qwenWorker;
+      qwenEngine = null; qwenWorker = null; qwenInWorker = false;
+      if(qwenState !== 'loading') qwenState = 'idle';
+      qwenRenderStatus();
+      updateEngineBadge();
+      var done = function(){ if(wk){ try { wk.terminate(); } catch(e) {} } };
+      if(eng && typeof eng.unload === 'function'){ try { eng.unload().then(done, done); } catch(e) { done(); } }
+      else done();
+    }
+    document.addEventListener('visibilitychange', function(){
+      if(!qwenEngine) return;
+      if(document.hidden) qwenArmUnload(60000);
+      else qwenArmUnload(QWEN_IDLE_UNLOAD_MS);
+    });
+    /* Buat mesin WebLLM: utamakan jalur worker, jatuh ke thread utama
+       bila worker tidak bisa dibuat. */
+    function qwenCreateEngine(webllm){
+      var progressSeen = false;
+      var cfg = {
+        logLevel: 'error',
+        initProgressCallback: function(rep){
+          progressSeen = true;
+          if(rep && typeof rep.progress === 'number') qwenProgress.pct = Math.round(rep.progress * 100);
+          if(rep && rep.text){
+            qwenProgress.text = String(rep.text);
+            var fm = /([\d.]+)\s*MB fetched/i.exec(qwenProgress.text);
+            var rm = /([\d.]+)\s*MB remained/i.exec(qwenProgress.text);
+            var tm = /total\s+([\d.]+)\s*MB/i.exec(qwenProgress.text);
+            if(fm) qwenProgress.fetchedMB = parseFloat(fm[1]);
+            if(tm) qwenProgress.totalMB = parseFloat(tm[1]);
+            else if(fm && rm) qwenProgress.totalMB = parseFloat(fm[1]) + parseFloat(rm[1]);
+          }
+          qwenRenderStatus();
+        }
+      };
+      function mainThreadEngine(){ return webllm.CreateMLCEngine(QWEN_MLC_ID, cfg); }
+      if(typeof webllm.CreateWebWorkerMLCEngine !== 'function' || typeof Worker === 'undefined' || typeof Blob === 'undefined' || !window.URL || typeof URL.createObjectURL !== 'function'){
+        return mainThreadEngine();
+      }
+      var worker = null;
+      try {
+        var src = 'import { WebWorkerMLCEngineHandler } from "' + QWEN_CDN + '";\nvar handler = new WebWorkerMLCEngineHandler();';
+        worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })), { type: 'module' });
+      } catch(e) {
+        return mainThreadEngine();
+      }
+      /* Watchdog: worker yang mati saat dimuat (mis. modul CDN gagal
+         diimpor di dalam worker) membuat janji pembuatan mesin tidak
+         pernah selesai — kalau 30 detik tanpa satu pun laporan progres,
+         matikan worker dan pakai mesin thread utama. */
+      var watchdog = new Promise(function(resolve, reject){
+        setTimeout(function(){ if(!progressSeen) reject(new Error('Worker Farvis AI tidak merespons')); }, 30000);
+      });
+      return Promise.race([webllm.CreateWebWorkerMLCEngine(worker, QWEN_MLC_ID, cfg), watchdog]).then(function(engine){
+        qwenWorker = worker;
+        qwenInWorker = true;
+        return engine;
+      }).catch(function(){
+        try { worker.terminate(); } catch(e) {}
+        return mainThreadEngine();
+      });
+    }
     /* Muat mesin Qwen: unduh runtime + model (dengan progres) bila belum
        ada, atau muat dari cache browser bila sudah pernah diunduh.
        Aman dipanggil berkali-kali — panggilan bersamaan berbagi satu
@@ -3342,22 +3455,7 @@
       qwenRenderStatus();
       qwenLoading = qwenLoadLib().then(function(webllm){
         if(!webllm || typeof webllm.CreateMLCEngine !== 'function') throw new Error('Runtime otak lokal gagal dimuat dari CDN. Periksa koneksi internet, lalu coba lagi.');
-        return webllm.CreateMLCEngine(QWEN_MLC_ID, {
-          logLevel: 'error',
-          initProgressCallback: function(rep){
-            if(rep && typeof rep.progress === 'number') qwenProgress.pct = Math.round(rep.progress * 100);
-            if(rep && rep.text){
-              qwenProgress.text = String(rep.text);
-              var fm = /([\d.]+)\s*MB fetched/i.exec(qwenProgress.text);
-              var rm = /([\d.]+)\s*MB remained/i.exec(qwenProgress.text);
-              var tm = /total\s+([\d.]+)\s*MB/i.exec(qwenProgress.text);
-              if(fm) qwenProgress.fetchedMB = parseFloat(fm[1]);
-              if(tm) qwenProgress.totalMB = parseFloat(tm[1]);
-              else if(fm && rm) qwenProgress.totalMB = parseFloat(fm[1]) + parseFloat(rm[1]);
-            }
-            qwenRenderStatus();
-          }
-        });
+        return qwenCreateEngine(webllm);
       }).then(function(engine){
         qwenEngine = engine;
         qwenState = 'ready';
@@ -3365,6 +3463,9 @@
         qwenProgress.pct = 100;
         storageSet(QWEN_READY_STORAGE, '1');
         qwenRenderStatus();
+        /* Mesin baru menyala pun langsung dipasangi pengatur waktu
+           pelepasan — kalau tidak jadi dipakai, GPU/RAM dibebaskan. */
+        qwenArmUnload(QWEN_IDLE_UNLOAD_MS);
         updateEngineBadge();
         return engine;
       }).catch(function(err){
@@ -3415,9 +3516,11 @@
         }
         return step().then(function(txt){
           if(qwenInflight === iterator) qwenInflight = null;
+          qwenArmUnload(QWEN_IDLE_UNLOAD_MS);
           return txt;
         }, function(err){
           if(qwenInflight === iterator) qwenInflight = null;
+          qwenArmUnload(QWEN_IDLE_UNLOAD_MS);
           throw err;
         });
       });
@@ -3480,6 +3583,8 @@
     function qwenDeleteModel(){
       var done = function(){
         qwenEngine = null;
+        if(qwenWorker){ try { qwenWorker.terminate(); } catch(e) {} qwenWorker = null; qwenInWorker = false; }
+        if(qwenUnloadTimer){ clearTimeout(qwenUnloadTimer); qwenUnloadTimer = null; }
         if(qwenState !== 'loading') qwenState = 'idle';
         storageDel(QWEN_READY_STORAGE);
         qwenRenderStatus();
@@ -3966,6 +4071,9 @@
       var selModel = $('modelSelect').value;
       var isKie = selModel === KIE_MODEL;
       var isQwen = selModel === QWEN_MODEL;
+      /* Tandai aliran dari otak lokal supaya tampilan kode live
+         dirender dengan jalur ringan (lihat renderLiveCode). */
+      if(liveGen) liveGen.local = !!isQwen;
       var keyNow = isKie ? getKieKey() : getApiKey();
       var wantGemini = selModel !== 'local';
       var useGemini = wantGemini && keyNow.length > 10;
@@ -4355,7 +4463,15 @@
     $('modelSelect').addEventListener('change', function(){
       updateEngineBadge(); renderUsage(); renderKieUsage(); refreshApiAlert(); scheduleAutoSave();
       /* Farvis AI dipilih → unduhan otomatis langsung dimulai. */
-      if(this.value === QWEN_MODEL) qwenOnSelected();
+      if(this.value === QWEN_MODEL){
+        if(qwenEngine) qwenArmUnload(QWEN_IDLE_UNLOAD_MS);
+        qwenOnSelected();
+      } else if(qwenEngine){
+        /* Pindah ke model lain → mesin lokal segera dilepas dari GPU
+           (ditunda 4 detik untuk jaga-jaga pindah tidak sengaja),
+           supaya RAM/GPU HP bebas dan halaman tidak berat. */
+        qwenArmUnload(4000);
+      }
     });
     $('apiAlertClose').addEventListener('click', function(){
       apiAlertDismissed = apiAlertState;
