@@ -102,7 +102,7 @@
       .act-btn.blue{ color:var(--blue); }
       .act-btn:hover{ text-decoration:underline; }
       .stage{
-        padding:20px 10px 26px; display:flex; justify-content:center; overflow:hidden;
+        padding:12px 6px 14px; display:flex; justify-content:center; overflow:hidden;
         background:
           radial-gradient(circle at 50% 0%, var(--surface2), transparent 70%);
       }
@@ -1632,16 +1632,19 @@
     }
 
     /* ---------- Preview ---------- */
-    /* Ukuran bingkai perangkat SELALU pas layar: lebar dan tinggi
-       diskalakan bersama (proporsi perangkat asli tetap) berdasarkan
-       ruang yang benar-benar tersedia — lebar stage diukur langsung,
-       tinggi = tinggi viewport dikurangi tinggi asli topbar, bar alat
-       pratinjau, judul seksi, dan tabbar bawah. Hasilnya seluruh frame
+    /* Ukuran bingkai perangkat SELALU pas layar dan SEBESAR MUNGKIN:
+       lebar dan tinggi diskalakan bersama (proporsi perangkat asli
+       tetap) berdasarkan ruang yang benar-benar tersedia — lebar stage
+       diukur langsung, tinggi = tinggi viewport dikurangi hanya UI yang
+       selalu menempel di layar (topbar sticky + tabbar fixed), padding
+       stage, dan catatan pratinjau, dengan margin pengaman seminimal
+       mungkin. Judul seksi & bar alat tidak dikurangkan karena keduanya
+       ikut tergeser saat halaman di-scroll ke frame; versi sebelumnya
+       yang mengurangkan semuanya membuat skala jatuh ke ±0,42 di HP
+       sehingga frame tampil terlalu kecil. Hasilnya seluruh frame
        (bezel + layar + dudukan desktop) terlihat utuh di layar HP kecil
        maupun besar: tidak nge-zoom, tidak terpotong kanan/bawah, tidak
-       overflow. Perhitungan lama (innerWidth-28 / innerHeight-200)
-       meremehkan tinggi bar alat yang membungkus beberapa baris di HP,
-       jadi frame tampil terlalu besar dan kepotong — itu yang diganti. */
+       overflow. */
     var deviceW = 393, deviceH = 852;
     /* Ukur tinggi asli topbar, bar tab, dan viewport yang terlihat, lalu
        simpan sebagai variabel CSS — dipakai layout sepenuh-layar tab
@@ -1664,20 +1667,25 @@
       if(/frame-se/.test(cls)){ chromeW = 24; chromeH = 108; }
       else if(/frame-tablet/.test(cls)){ chromeW = 26; chromeH = 26; }
       else if(/frame-desktop/.test(cls)){ chromeW = 26; chromeH = 43; extraH = 54; }
-      /* Lebar tersedia: lebar asli stage dikurangi padding sisinya. */
-      var availW = (stage && stage.clientWidth > 0) ? stage.clientWidth - 20 : window.innerWidth - 48;
-      /* Tinggi tersedia: viewport dikurangi UI yang berbagi layar pertama. */
+      /* Lebar tersedia: lebar asli stage dikurangi padding sisinya (6px × 2). */
+      var availW = (stage && stage.clientWidth > 0) ? stage.clientWidth - 12 : window.innerWidth - 34;
+      /* Tinggi tersedia: frame dibuat SEBESAR MUNGKIN selama seluruhnya
+         masih muat di layar. Yang dikurangkan dari tinggi viewport hanya
+         UI yang selalu menempel di layar — topbar (sticky) dan bar tab
+         (fixed) — plus padding stage, catatan pratinjau, dan margin
+         pengaman kecil. Judul section & bar alat TIDAK ikut dikurangkan:
+         keduanya berada di alur halaman normal dan tergeser saat halaman
+         di-scroll ke frame, jadi menghitungnya hanya membuat frame
+         jauh lebih kecil dari yang sebenarnya muat (itu bug sebelumnya:
+         skala jatuh ke ±0,42 di HP dan frame tampil mungil). */
       function heightOf(sel){
         var el = document.querySelector(sel);
         if(!el) return 0;
         var r = el.getBoundingClientRect();
         return r && r.height ? r.height : 0;
       }
-      var toolsH = heightOf('#view-preview .panel-tools');
-      var headH = heightOf('#view-preview .sec-head');
-      var overhead = heightOf('.topbar') + heightOf('.tabbar') + toolsH + headH;
-      if(toolsH === 0) overhead += 290; /* view Preview sedang sembunyi: perkiraan tinggi bar alat + judul di HP */
-      overhead += 46 + 36 + 26; /* padding stage + catatan pratinjau + margin/border pengaman */
+      var overhead = heightOf('.topbar') + heightOf('.tabbar');
+      overhead += 26 + 36 + 8; /* padding stage (12+14) + catatan pratinjau + margin pengaman seminimal mungkin */
       var availH = window.innerHeight - overhead;
       if(availW < 200) availW = 200;
       if(availH < 260) availH = 260;
