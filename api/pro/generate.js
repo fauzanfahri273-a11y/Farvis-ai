@@ -291,6 +291,7 @@ module.exports = async (req, res) => {
     if (status === 401 || status === 403) msg = 'Kunci API server bermasalah, hubungi developer.';
     else if (status === 429) msg = 'Kuota API server habis, coba lagi nanti.';
     else if (status === 503) msg = 'Server AI sedang sibuk, coba lagi sebentar lagi.';
+    else if (/insufficient|balance isn.t enough|top up/i.test(msg)) msg = 'Saldo kredit Kie.ai habis — perlu top up, hubungi developer.';
     res.status(502).json({ ok: false, error: msg });
   }
 };
