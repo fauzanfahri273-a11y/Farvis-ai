@@ -186,43 +186,52 @@
         transition:opacity .65s ease;
       }
       .intro.hide{ opacity:0; pointer-events:none; }
+      /* Animasi intro SENGAJA ditahan di pose awal (opacity 0 / skala awal)
+         dan baru berjalan setelah script intro memasang class "go" —
+         yaitu pada saat suara intro benar-benar bisa dimulai — supaya
+         suara dan animasi selalu mulai bersamaan, tidak telat. */
       .intro::before{
         content:""; position:absolute; left:50%; top:50%; width:135vmin; height:135vmin; border-radius:50%;
-        transform:translate(-50%,-50%);
+        transform:translate(-50%,-50%) scale(.35); opacity:0;
         background:radial-gradient(circle, rgba(56,189,248,.38) 0%, rgba(129,140,248,.22) 34%, rgba(168,85,247,.12) 55%, transparent 70%);
-        animation:introGlow 3s ease-out both;
       }
+      .intro.go::before{ animation:introGlow 3s ease-out both; }
       .intro-logo{
         width:88px; height:88px; border-radius:22px; object-fit:cover; position:relative; flex:none;
-        border:1px solid rgba(125,211,252,.65);
+        border:1px solid rgba(125,211,252,.65); opacity:0;
         box-shadow:0 0 34px rgba(56,189,248,.75), 0 0 70px rgba(168,85,247,.50);
-        animation:introPop 1.1s cubic-bezier(.2,.8,.25,1) .15s both;
       }
+      .intro.go .intro-logo{ animation:introPop 1.1s cubic-bezier(.2,.8,.25,1) .15s both; }
       .intro-name{
         position:relative; margin-top:22px; padding:0 16px; text-align:center;
         font-size:clamp(38px, 11vw, 58px); font-weight:800; font-style:italic; line-height:1.05; letter-spacing:.02em;
         background:linear-gradient(92deg,#a5fbff,#38bdf8 35%,#818cf8 68%,#e879f9);
         -webkit-background-clip:text; background-clip:text; color:transparent; -webkit-text-fill-color:transparent;
         filter:drop-shadow(0 0 18px rgba(56,189,248,.55)) drop-shadow(0 0 42px rgba(168,85,247,.35));
-        animation:introFade 1.2s ease-out .35s both;
+        opacity:0;
       }
+      .intro.go .intro-name{ animation:introFade 1.2s ease-out .35s both; }
       .intro-sub{
         position:relative; margin-top:10px; text-align:center;
         font-size:clamp(10px, 3vw, 13px); font-weight:700; letter-spacing:.5em; text-indent:.5em; color:#9fd9ff;
         text-shadow:0 0 14px rgba(56,189,248,.7);
-        animation:introFade 1.2s ease-out .6s both;
+        opacity:0;
       }
+      .intro.go .intro-sub{ animation:introFade 1.2s ease-out .6s both; }
       .intro-hint{
         position:absolute; left:0; right:0; bottom:calc(26px + env(safe-area-inset-bottom)); text-align:center;
         font-size:12px; letter-spacing:.08em; color:rgba(169,189,224,.75);
-        animation:introFade 1s ease-out 1.2s both;
+        opacity:0;
       }
+      .intro.go .intro-hint{ animation:introFade 1s ease-out 1.2s both; }
       @keyframes introGlow{ 0%{ transform:translate(-50%,-50%) scale(.35); opacity:0; } 45%{ opacity:1; } 100%{ transform:translate(-50%,-50%) scale(1); opacity:.9; } }
       @keyframes introPop{ 0%{ transform:scale(.6); opacity:0; } 100%{ transform:scale(1); opacity:1; } }
       @keyframes introFade{ 0%{ opacity:0; transform:translateY(14px); } 100%{ opacity:1; transform:translateY(0); } }
       @media (prefers-reduced-motion: reduce){
         .intro{ transition:opacity .3s ease; }
-        .intro::before, .intro-logo, .intro-name, .intro-sub, .intro-hint{ animation:none; }
+        .intro::before{ opacity:.9; transform:translate(-50%,-50%) scale(1); }
+        .intro .intro-logo, .intro .intro-name, .intro .intro-sub, .intro .intro-hint{ opacity:1; }
+        .intro.go::before, .intro.go .intro-logo, .intro.go .intro-name, .intro.go .intro-sub, .intro.go .intro-hint{ animation:none; }
       }
     </style>
     <div class="intro" id="intro" role="button" aria-label="Intro FARVIS AI — ketuk untuk melewati">
@@ -243,22 +252,45 @@
           if (introSeenEl && introSeenEl.parentNode) introSeenEl.parentNode.removeChild(introSeenEl);
         }
       } catch (e) {}
-      /* Suara intro dimulai dari script kecil ini — yang berjalan tepat saat
-         elemen intro selesai dibaca browser, seirama dengan animasi CSS-nya.
-         Dulu suara baru dipanggil di akhir script utama (ribuan baris
-         kemudian), jadi whoosh-nya selalu terdengar TELAT dari animasinya.
-         AudioContext dibuat di sini lalu dipakai bersama oleh script utama
-         (window.__farvisAudioCtx) supaya tidak ada konteks kedua yang juga
-         harus dibuka kuncinya. Bendera window.__farvisIntroSoundPlayed
-         mencegah suara diputar dua kali. */
+      /* Suara DAN animasi intro diatur dari script kecil ini, yang berjalan
+         tepat saat elemen intro selesai dibaca browser. Penyebab suara
+         MASIH telat setelah perbaikan sebelumnya: browser HP menahan
+         AudioContext (kebijakan autoplay) sampai ada sentuhan pertama di
+         halaman, jadi animasi intro jalan duluan dalam senyap dan whoosh
+         baru menyusul saat pengguna menyentuh layar — terdengar telat.
+         Sekarang animasi intro ditahan di pose awalnya (class "go" belum
+         dipasang) sampai suara benar-benar bisa mulai: begitu konteks
+         audio berjalan — langsung, atau lewat sentuhan pertama — suara
+         dan animasi dimulai BERSAMAAN, dan event "farvis-intro-start"
+         memberi tahu script utama agar waktu tutup intro dihitung dari
+         saat itu. Kalau ±0,9 detik suara belum bisa mulai, animasi jalan
+         sendiri supaya intro tidak membeku; sentuhan setelah itu (selama
+         intro masih tampil) memulai ulang animasi bersama suaranya.
+         AudioContext dibuat di sini lalu dipakai bersama oleh script
+         utama (window.__farvisAudioCtx); window.__farvisIntroManaged
+         menandai bahwa intro sudah diurus dari sini. */
       try {
         (function(){
-          if (!document.getElementById('intro')) return;
+          var el = document.getElementById('intro');
+          if (!el) return;
+          window.__farvisIntroManaged = true;
+          window.__farvisIntroPending = true;
+          var started = false;
+          function begin(restart){
+            if (restart && started){
+              el.classList.remove('go');
+              void el.offsetWidth;
+            }
+            started = true;
+            window.__farvisIntroPending = false;
+            el.classList.add('go');
+            try { document.dispatchEvent(new Event('farvis-intro-start')); } catch (e) {}
+          }
           var soundOff = false;
           try { soundOff = localStorage.getItem('farvis-ai-click-sound') === 'off'; } catch (e) {}
-          if (soundOff) return;
+          if (soundOff) { begin(false); return; }
           var AC = window.AudioContext || window.webkitAudioContext;
-          if (!AC) return;
+          if (!AC) { begin(false); return; }
           var ctx = new AC();
           window.__farvisAudioCtx = ctx;
           function cleanup(){
@@ -266,11 +298,10 @@
             document.removeEventListener('keydown', onGesture, true);
           }
           function play(){
-            if (window.__farvisIntroSoundPlayed) { cleanup(); return; }
-            var el = document.getElementById('intro');
-            if (!el || el.classList.contains('hide')) { cleanup(); return; }
+            if (window.__farvisIntroSoundPlayed) return;
+            var elNow = document.getElementById('intro');
+            if (!elNow || elNow.classList.contains('hide')) return;
             window.__farvisIntroSoundPlayed = true;
-            cleanup();
             try {
               var t = ctx.currentTime;
               var dur = 1.5;
@@ -299,22 +330,34 @@
               o.start(t); o.stop(t + dur);
             } catch (e) {}
           }
-          function tryPlay(){
-            if (ctx.state === 'running') { play(); return; }
-            var rp = ctx.resume();
-            if (rp && rp.then) rp.then(function(){ if (ctx.state === 'running') play(); });
-          }
-          function onGesture(){ tryPlay(); }
-          if (ctx.state === 'running') {
+          function startWithSound(restart){
             play();
+            begin(restart);
+          }
+          function onGesture(){
+            if (!document.getElementById('intro')) { cleanup(); return; }
+            window.__farvisIntroUnlockAt = Date.now();
+            var done = function(){
+              if (ctx.state === 'running'){ startWithSound(started); cleanup(); }
+            };
+            var rp = ctx.resume();
+            if (rp && rp.then) rp.then(done); else done();
+          }
+          if (ctx.state === 'running') {
+            startWithSound(false);
           } else {
-            tryPlay();
+            var rp0 = ctx.resume();
+            if (rp0 && rp0.then) rp0.then(function(){ if (ctx.state === 'running' && !started) startWithSound(false); });
             document.addEventListener('pointerdown', onGesture, true);
             document.addEventListener('keydown', onGesture, true);
-            setTimeout(cleanup, 4000);
+            setTimeout(function(){ if (!started) begin(false); }, 900);
+            setTimeout(cleanup, 6000);
           }
         })();
-      } catch (e) {}
+      } catch (e) {
+        var introFallbackEl = document.getElementById('intro');
+        if (introFallbackEl) introFallbackEl.classList.add('go');
+      }
     </script>
 
     <!-- ======================= TOP BAR ======================= -->
@@ -583,7 +626,7 @@
                 <option value="local" selected>Generator Lokal</option>
                 <option value="gemini-3.5-flash-lite">Gemini Flash-Lite</option>
                 <option value="gemini-3.8-flash">Gemini 3.8 Flash</option>
-                <option value="kie-gpt-6-2-sol">GPT-6.2 Sol (Kie.ai)</option>
+                <option value="kie-gpt-6-2-sol">GPT-6.2 Sol</option>
               </select>
             </label>
             <span style="flex:1"></span>
@@ -733,11 +776,6 @@
                 <div class="acc-body" id="accGeminiBody" hidden>
                   <input type="password" id="apiKey" placeholder="Tempel kunci API Gemini di sini — tersimpan di browser ini" autocomplete="off" />
                   <div class="api-status" id="apiKeyStatus">Kunci API belum disimpan — bot memakai Generator Lokal.</div>
-                  <div class="usage-wrap">
-                    <div class="usage-top"><span>Pemakaian API Gemini hari ini</span><span id="usageText">Terpakai <b>0%</b></span></div>
-                    <div class="usage-bar"><i id="usageFill"></i></div>
-                    <p class="usage-note">Perkiraan dari panggilan browser ini. Batas harian perkiraan: Flash-Lite ±500, 3.8 Flash ±20.</p>
-                  </div>
                   <div class="api-btn-row">
                     <button class="row-btn" id="btnClearKey" type="button">Hapus kunci tersimpan</button>
                   </div>
@@ -745,23 +783,19 @@
               </div>
               <div class="acc-section" id="accKie">
                 <button class="acc-head" id="accKieHead" type="button" aria-expanded="false" aria-controls="accKieBody">
-                  <span class="acc-title">Kunci API Kie.ai — GPT-6.2 Sol</span>
+                  <span class="acc-title">Kunci API GPT-6.2 Sol</span>
                   <span class="acc-short" id="kieShortStatus">Belum diisi</span>
                   <span class="acc-chev" aria-hidden="true">v</span>
                 </button>
                 <div class="acc-body" id="accKieBody" hidden>
-                  <input type="password" id="kieKey" placeholder="Tempel kunci API Kie.ai di sini — tersimpan di browser ini" autocomplete="off" />
-                  <div class="api-status" id="kieKeyStatus">Kunci Kie.ai belum disimpan.</div>
-                  <div class="usage-wrap">
-                    <div class="usage-top"><span>Pemakaian Kie.ai dari browser ini</span><span id="kieUsageText"><b>0</b> panggilan</span></div>
-                    <p class="usage-note">Bayar per token — tidak ada batas harian; angka resmi di dashboard Kie.ai.</p>
-                  </div>
+                  <input type="password" id="kieKey" placeholder="Tempel kunci API GPT-6.2 Sol di sini — tersimpan di browser ini" autocomplete="off" />
+                  <div class="api-status" id="kieKeyStatus">Kunci GPT-6.2 Sol belum disimpan.</div>
                   <div class="api-btn-row">
-                    <button class="row-btn" id="btnClearKieKey" type="button">Hapus kunci Kie tersimpan</button>
+                    <button class="row-btn" id="btnClearKieKey" type="button">Hapus kunci GPT-6.2 Sol tersimpan</button>
                   </div>
                 </div>
               </div>
-              <p class="usage-note">Kunci tersimpan di browser ini, hanya dikirim ke Google / Kie.ai saat membuat aplikasi. Model otomatis pindah begitu kunci ditempel.</p>
+              <p class="usage-note">Kunci tersimpan di browser ini, hanya dikirim ke penyedia model yang sedang aktif saat membuat aplikasi. Model otomatis pindah begitu kunci ditempel.</p>
             </div>
       <button class="drawer-item" id="btnSoundToggleDrawer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg><span>Suara klik</span><span class="drawer-tag" id="drawerSoundStatus">Nyala</span></button>
     </aside>
@@ -1242,12 +1276,12 @@
     var editing = false;
     /* ---------- Kode live + tombol berhenti ----------
        liveGen.raw menampung aliran kode mentah yang sedang diterima dari
-       mesin (Kie.ai streaming / Gemini streaming / Generator Lokal) supaya
+       mesin (GPT-6.2 Sol streaming / Gemini streaming / Generator Lokal) supaya
        tab Code bisa menampilkannya langsung selagi ditulis. generating
        menandai pembuatan aplikasi sedang berjalan (tombol berhenti tampil),
        genAbort adalah AbortController permintaan yang sedang berjalan —
-       untuk Kie.ai controller ini KHUSUS tombol berhenti manual, bukan
-       batas waktu (permintaan Kie tetap tanpa timeout). */
+       untuk GPT-6.2 Sol controller ini KHUSUS tombol berhenti manual, bukan
+       batas waktu (permintaan GPT-6.2 Sol tetap tanpa timeout). */
     var liveGen = null;
     var generating = false;
     var stopRequested = false;
@@ -1484,19 +1518,19 @@
       if(kieShort) kieShort.textContent = kieKey.length > 10 ? 'Kunci tersimpan' : 'Belum diisi';
       if(kieStatus){
         if(kieKey.length > 10){
-          kieStatus.textContent = 'Kunci Kie.ai tersimpan di browser ini' + (model === KIE_MODEL ? ' — mesin aktif: GPT-6.2 Sol (Kie.ai).' : ' — pilih model GPT-6.2 Sol (Kie.ai) untuk memakainya.');
+          kieStatus.textContent = 'Kunci GPT-6.2 Sol tersimpan di browser ini' + (model === KIE_MODEL ? ' — mesin aktif: GPT-6.2 Sol.' : ' — pilih model GPT-6.2 Sol untuk memakainya.');
           kieStatus.className = 'api-status ok';
         } else {
-          kieStatus.textContent = 'Kunci Kie.ai belum disimpan — model GPT-6.2 Sol belum bisa dipakai.';
+          kieStatus.textContent = 'Kunci GPT-6.2 Sol belum disimpan — model ini belum bisa dipakai.';
           kieStatus.className = 'api-status';
         }
       }
       if(model === KIE_MODEL){
         if(kieKey.length > 10){
-          badge.textContent = 'Mesin aktif: GPT-6.2 Sol (Kie.ai)';
+          badge.textContent = 'Mesin aktif: GPT-6.2 Sol';
           if(drawerTag) drawerTag.textContent = 'tersimpan · GPT-6.2 aktif';
         } else {
-          badge.textContent = 'Mesin aktif: GPT-6.2 Sol (Kie.ai) — kunci belum diisi';
+          badge.textContent = 'Mesin aktif: GPT-6.2 Sol — kunci belum diisi';
           if(drawerTag) drawerTag.textContent = key.length > 10 ? 'tersimpan' : 'belum diisi';
         }
         status.textContent = key.length > 10
@@ -1807,8 +1841,9 @@
     /* ---------- Intro pembuka: suara whoosh + tutup ---------- */
     var introSoundPlayed = false;
     function playIntroSound(){
-      /* Script intro di dekat elemen intro biasanya sudah memutar suara ini
-         tepat waktu; jangan putar dua kali. */
+      /* Script intro di dekat elemen intro mengelola suara + animasi
+         intro secara sinkron; serahkan ke sana supaya tidak dobel. */
+      if(window.__farvisIntroManaged){ introSoundPlayed = true; return; }
       if(window.__farvisIntroSoundPlayed){ introSoundPlayed = true; return; }
       if(!soundOn || introSoundPlayed) return;
       try {
@@ -1850,10 +1885,12 @@
       } catch(e) {}
     }
     function introGestureSound(){ playIntroSound(); }
+    var introTimer = null;
     var introDismissed = false;
     function dismissIntro(){
       if(introDismissed) return;
       introDismissed = true;
+      if(introTimer){ clearTimeout(introTimer); introTimer = null; }
       sessionSet('farvis-intro-seen', '1');
       document.removeEventListener('pointerdown', introGestureSound, true);
       document.removeEventListener('keydown', introGestureSound, true);
@@ -2163,10 +2200,10 @@
        Gemini Flash-Lite (gemini-3.5-flash-lite, GA untuk pengguna baru)
        ±500 panggilan/hari, Gemini 3.8 Flash ±20 panggilan/hari. */
     var MODEL_DAILY_LIMITS = { 'gemini-3.5-flash-lite': 500, 'gemini-3.8-flash': 20 };
-    var MODEL_LABELS = { 'gemini-3.5-flash-lite': 'Gemini Flash-Lite', 'gemini-3.8-flash': 'Gemini 3.8 Flash', 'kie-gpt-6-2-sol': 'GPT-6.2 Sol (Kie.ai)' };
+    var MODEL_LABELS = { 'gemini-3.5-flash-lite': 'Gemini Flash-Lite', 'gemini-3.8-flash': 'Gemini 3.8 Flash', 'kie-gpt-6-2-sol': 'GPT-6.2 Sol' };
     var DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
     /* Pemakaian Gemini SELALU dihitung terhadap model Gemini (bukan model
-       Kie.ai — Kie bayar per token dan tidak punya batas harian). Kalau model
+       GPT-6.2 Sol — GPT-6.2 Sol bayar per token dan tidak punya batas harian). Kalau model
        aktif bukan Gemini, pakai model Gemini terakhir yang dipilih. */
     var lastGeminiModel = DEFAULT_GEMINI_MODEL;
     function geminiModelForUsage(){
@@ -2201,34 +2238,19 @@
       usage.exhausted = true;
       saveUsage(); renderUsage(); refreshApiAlert();
     }
+    /* Indikator pemakaian (bar/pill persentase dan angka kuota/kredit)
+       TIDAK lagi ditampilkan di mana pun di halaman — permintaan Bos.
+       Penghitung internal tetap berjalan hanya untuk status kuota habis. */
     function renderUsage(){
       if(usage.date !== wibToday()){ usage = freshUsage(); saveUsage(); }
-      var pct = usagePct();
-      var sisa = Math.max(0, 100 - pct);
-      var habis = quotaExhausted();
-      var fill = $('usageFill'), txt = $('usageText'), pill = $('usagePill');
-      if(fill){ fill.style.width = pct + '%'; fill.className = habis ? 'full' : ''; }
-      if(txt) txt.innerHTML = habis
-        ? '<b style="color:#ff9c9c">Kuota API key habis</b> — ' + usage.count + ' panggilan hari ini'
-        : 'Terpakai <b>' + pct + '%</b> · sisa perkiraan <b>' + sisa + '%</b> (' + usage.count + '/' + currentDailyLimit() + ' — perkiraan batas harian ' + currentModelLabel() + ')';
-      if(pill){
-        if($('modelSelect') && $('modelSelect').value === KIE_MODEL){
-          pill.textContent = getKieKey().length > 10
-            ? 'Kie (perkiraan): ' + kieUsage.calls + ' panggilan dari browser ini'
-            : 'Kie: kunci belum diisi';
-        }
-        else if(getApiKey().length <= 10) pill.textContent = 'Kuota Gemini: kunci belum diisi';
-        else if(habis) pill.textContent = 'Kuota API habis — reset tengah malam WIB';
-        else pill.textContent = 'Kuota Gemini perkiraan: ' + sisa + '% tersisa hari ini';
-      }
     }
 
-    /* ---------- Pemakaian Kie.ai: perkiraan dihitung dari browser ini ----------
-       Kie.ai bayar per token (bukan batas harian), jadi yang dihitung adalah
-       jumlah panggilan + token yang dilaporkan API Kie.ai sendiri, terpisah
+    /* ---------- Pemakaian GPT-6.2 Sol: perkiraan dihitung dari browser ini ----------
+       GPT-6.2 Sol bayar per token (bukan batas harian), jadi yang dihitung adalah
+       jumlah panggilan + token yang dilaporkan API GPT-6.2 Sol sendiri, terpisah
        dari penghitung Gemini, tanpa reset harian. Biaya hanya PERKIRAAN dari
-       tarif GPT-6.2 Sol di Kie.ai (±$0,60 / 1 juta token masuk, ±$3,00 /
-       1 juta token keluar) — angka resmi ada di dashboard Kie.ai. */
+       tarif GPT-6.2 Sol di GPT-6.2 Sol (±$0,60 / 1 juta token masuk, ±$3,00 /
+       1 juta token keluar) — angka resmi ada di dashboard GPT-6.2 Sol. */
     var KIE_USAGE_STORAGE = 'farvis-ai-kie-usage-v1';
     function freshKieUsage(){ return { calls: 0, inTokens: 0, outTokens: 0 }; }
     function loadKieUsage(){
@@ -2249,12 +2271,7 @@
       saveKieUsage(); renderKieUsage(); renderUsage();
     }
     function renderKieUsage(){
-      var txt = $('kieUsageText');
-      if(!txt) return;
-      var totalTokens = kieUsage.inTokens + kieUsage.outTokens;
-      txt.innerHTML = '<b>' + kieUsage.calls + '</b> panggilan' + (totalTokens
-        ? ' · ' + totalTokens.toLocaleString('id-ID') + ' token · biaya perkiraan <b>±$' + kieCostEstimate().toFixed(2) + '</b>'
-        : '');
+      /* Angka pemakaian GPT-6.2 Sol tidak ditampilkan lagi di halaman. */
     }
 
     /* ---------- Notifikasi mengambang kunci API ---------- */
@@ -2278,9 +2295,9 @@
         $('apiAlertText').textContent = 'Kuota kunci API Gemini sudah habis untuk hari ini (Gemini membalas error 429 atau batas harian perkiraan tercapai). Selama model Gemini aktif, semua jawaban tetap dari Gemini — bot tidak beralih sendiri ke Otak Lokal. Tunggu sampai reset tengah malam WIB, atau ganti model ke Generator Lokal lewat tombol di bawah.';
         $('apiAlertAction').textContent = 'Pakai Generator Lokal';
       } else if(kieMode){
-        $('apiAlertTitle').textContent = 'Kunci Kie.ai belum diisi';
-        $('apiAlertText').textContent = 'Model GPT-6.2 Sol dipilih, tapi kunci Kie.ai belum diisi. Selama model ini aktif, semua jawaban dan pembuatan aplikasi hanya dari GPT-6.2 Sol — bot tidak beralih sendiri ke Otak Lokal. Isi kunci Kie.ai lewat menu garis tiga di kiri atas, atau ganti model ke Generator Lokal di pemilih model.';
-        $('apiAlertAction').textContent = 'Isi kunci Kie.ai';
+        $('apiAlertTitle').textContent = 'Kunci GPT-6.2 Sol belum diisi';
+        $('apiAlertText').textContent = 'Model GPT-6.2 Sol dipilih, tapi kunci GPT-6.2 Sol belum diisi. Selama model ini aktif, semua jawaban dan pembuatan aplikasi hanya dari GPT-6.2 Sol — bot tidak beralih sendiri ke Otak Lokal. Isi kunci GPT-6.2 Sol lewat menu garis tiga di kiri atas, atau ganti model ke Generator Lokal di pemilih model.';
+        $('apiAlertAction').textContent = 'Isi kunci GPT-6.2 Sol';
       } else {
         $('apiAlertTitle').textContent = 'Kunci API belum diisi';
         $('apiAlertText').textContent = 'Model Gemini dipilih, tapi kunci API Gemini belum diisi. Selama model Gemini aktif, semua jawaban dan pembuatan aplikasi hanya dari Gemini — bot tidak beralih sendiri ke Otak Lokal. Isi kunci API Gemini lewat menu garis tiga di kiri atas, atau ganti model ke Generator Lokal di pemilih model.';
@@ -2324,7 +2341,7 @@
       if(/apa kabar|kabar kamu|gimana kabar/.test(t)) return '<p>Kabar baik, Bos — saya siap kerja. Mau buat aplikasi baru, revisi yang sudah ada, atau tanya-tanya dulu juga boleh.</p>';
       if(/siapa (kamu|nama kamu)|nama kamu apa|kamu (itu )?(apa|siapa)|farvis itu apa/.test(t)) return '<p>Saya <b>FARVIS AI</b> — pembuat aplikasi web yang berjalan di browser ini. Sekarang Bos ngobrol dengan <b>Otak Lokal FARVIS AI</b>: otak bawaan yang paham perintah buat/revisi aplikasi dan bisa menjawab pertanyaan seputar website ini tanpa internet.' + (keyOk ? '' : ' Kalau kunci API Gemini diisi, obrolan dan pembuatan aplikasi dialihkan ke Gemini yang lebih pintar.') + '</p>';
       if(/(kunci|api key|apikey|gemini)/.test(t) && /(cara|isi|pasang|dapat|ambil|buat|mana|belum)/.test(t)) return '<p>Cara mengisi kunci API Gemini:</p><p>1. Buka <b>Google AI Studio</b> (aistudio.google.com), masuk, lalu buat API key baru.<br>2. Kembali ke sini, tekan tombol <b>pengaturan (ikon slider)</b> di samping kolom chat.<br>3. Tempel kuncinya di kolom yang muncul — model otomatis pindah ke <b>Gemini Flash-Lite</b> dan kunci tersimpan di browser ini.<br>4. Di bawah kolom kunci ada bar <b>pemakaian perkiraan</b> hari ini.</p><p>Belum punya kunci pun tetap bisa buat aplikasi — Otak Lokal yang mengerjakan.</p>';
-      if(/kuota|habis|429|batas|limit/.test(t)) return '<p>Pemakaian Gemini hari ini (perkiraan dari browser ini): <b>terpakai ' + usagePct() + '%</b> dari ±' + currentDailyLimit() + ' panggilan paket gratis (' + currentModelLabel() + '), sisa perkiraan <b>' + Math.max(0, 100 - usagePct()) + '%</b>.' + (quotaExhausted() ? ' Status sekarang: <b>kuota habis</b> — tunggu reset tengah malam WIB atau pakai Otak Lokal dulu.' : ' Angka ini dihitung dari panggilan yang dilakukan browser ini saja, bukan angka resmi Google, dan reset otomatis tiap tengah malam WIB.') + '</p>';
+      if(/kuota|habis|429|batas|limit/.test(t)) return '<p>' + (quotaExhausted() ? 'Status kuota Gemini sekarang: <b>habis</b> — tunggu reset tengah malam WIB, ganti kunci API lain lewat menu garis tiga, atau pakai Otak Lokal dulu.' : 'Kuota Gemini masih aman — belum habis. Kalau nanti server Gemini membalas error 429 (kuota habis), saya beri tahu di sini; kuota reset otomatis tengah malam WIB.') + '</p>';
       if(/(simpan|ekspor|unduh|download|backup|cadangan|ambil file)/.test(t)) return '<p>Semua proyek <b>tersimpan otomatis</b> di browser ini setiap ada perubahan — keluar website pun tetap ada saat dibuka lagi.</p><p>Untuk mengambil file aplikasi: buka tab <b>Preview</b> lalu tekan <b>Unduh HTML</b>, atau di tab <b>Files</b> pilih file lalu tekan Unduh. Di tab Files juga ada tombol <b>Unduh FARVIS AI</b> untuk mengekspor website ini sebagai satu file HTML.</p>';
       if(/hapus proyek|menghapus proyek/.test(t)) return '<p>Cara hapus proyek: buka tab <b>Files</b>, gulir ke bagian <b>PROYEK TERSIMPAN</b>, tekan tombol <b>Hapus</b> di proyek yang mau dihapus, lalu konfirmasi. Proyek yang sedang dibuka juga bisa dihapus — website otomatis pindah ke proyek lain atau membuat proyek kosong baru.</p>';
       if(/(cara|gimana|bagaimana).*(pakai|buat aplikasi|mulai|kerja)|cara pakai/.test(t)) return '<p>Cara pakainya gampang, Bos:</p><p>1. Di tab <b>Chat</b>, jelaskan aplikasi yang mau dibuat — misalnya "buatkan aplikasi kasir untuk warung kopi".<br>2. Aplikasi langsung dibuat dan bisa dites di tab <b>Preview</b>.<br>3. Mau mengubah? Kirim pesan perubahan, misalnya "ganti warna jadi ungu", atau awali dengan <b>revisi:</b>.<br>4. Sapaan dan pertanyaan biasa seperti ini saya jawab sebagai obrolan — tidak langsung saya buatkan aplikasi.</p>';
@@ -2343,7 +2360,7 @@
       if(/^( )(halo+|hallo|hello|hei+|hai+|hi|pagi|siang|sore|malam|selamat|assalamu|tes|test|ping|permisi|oi|bang|bos|bro)\b/.test(t)) return '<p>Halo juga, Bos! Selamat ' + salam + '. Saya FARVIS AI — mau dibuatkan aplikasi, revisi aplikasi yang ada, atau tanya-tanya dulu? Jelaskan saja di sini, saya kerjakan.</p>';
       return '<p>Siap, Bos — pesan itu saya tangkap sebagai <b>obrolan</b>, jadi tidak saya buatkan aplikasi.</p><p>' + (keyOk ? 'Saya jawab sebisanya di sini. ' : 'Untuk pertanyaan umum, jawaban Otak Lokal saya terbatas seputar website ini dan pembuatan aplikasi — obrolan bebas lebih pintar kalau kunci API Gemini diisi lewat tombol pengaturan (ikon slider). ') + 'Kalau Bos mau dibuatkan aplikasi, jelaskan saja aplikasinya — misalnya "buatkan aplikasi kasir warna ungu" — langsung saya buat. Mau mengubah aplikasi yang ada juga bisa: tulis saja perubahannya.</p>';
     }
-    /* Konteks obrolan untuk mesin AI (Gemini & Kie): status aplikasi aktif
+    /* Konteks obrolan untuk mesin AI (Gemini & GPT-6.2 Sol): status aplikasi aktif
        + riwayat obrolan terakhir dari panel chat. Tanpa ini model hanya
        menerima satu pesan terbaru dan menjawab bingung pada pertanyaan
        lanjutan seperti "itu udah bisa dipakai?" — padahal jawaban dan
@@ -2383,7 +2400,7 @@
       var parts = [{ text: CHAT_INSTR + '\n\n' + chatContextBlock() + '\n\nPesan terbaru pengguna: ' + promptText }];
       /* AbortController bersama (genAbort): tombol berhenti di composer
          membatalkan jawaban chat Gemini yang sedang ditunggu, sama seperti
-         jawaban Kie.ai dan pembuatan aplikasi. */
+         jawaban GPT-6.2 Sol dan pembuatan aplikasi. */
       var controller = window.AbortController ? new AbortController() : null;
       if(controller) genAbort = controller;
       function tryChat(left){
@@ -2593,9 +2610,9 @@
       return attempt(model, 2);
     }
 
-    /* ---------- Kie.ai — GPT-6.2 Sol (Responses API) ----------
+    /* ---------- GPT-6.2 Sol — GPT-6.2 Sol (Responses API) ----------
        Endpoint POST https://api.kie.ai/codex/v1/responses dengan header
-       Authorization: Bearer <kunci Kie.ai sendiri>. Body memakai format
+       Authorization: Bearer <kunci GPT-6.2 Sol sendiri>. Body memakai format
        Responses API (model gpt-6-2-sol, reasoning effort medium, streaming
        aktif) dan teks jawaban dibaca dari format Responses API
        (output_text atau output[].content[].text) — BUKAN format Gemini. */
@@ -2617,7 +2634,7 @@
       });
       return out;
     }
-    /* Baca respons streaming (SSE) dari Kie.ai: potongan teks jawaban
+    /* Baca respons streaming (SSE) dari GPT-6.2 Sol: potongan teks jawaban
        (response.output_text.delta) dikumpulkan sampai acara
        response.completed tiba, yang membawa objek respons utuh termasuk
        pemakaian token. Hasilnya dikembalikan sebagai objek yang sama
@@ -2644,9 +2661,9 @@
           finalResponse = ev.response;
         } else if(ev.type === 'response.failed'){
           var fe = ev.response && ev.response.error;
-          streamError = new Error('Kie.ai gagal menyelesaikan permintaan' + (fe && fe.message ? ': ' + String(fe.message).slice(0, 180) : '.'));
+          streamError = new Error('GPT-6.2 Sol gagal menyelesaikan permintaan' + (fe && fe.message ? ': ' + String(fe.message).slice(0, 180) : '.'));
         } else if(ev.type === 'error'){
-          streamError = new Error('Kie.ai membalas error saat streaming' + (ev.message ? ': ' + String(ev.message).slice(0, 180) : '.'));
+          streamError = new Error('GPT-6.2 Sol membalas error saat streaming' + (ev.message ? ': ' + String(ev.message).slice(0, 180) : '.'));
         } else if(Array.isArray(ev.choices)){
           var ch = ev.choices[0] && ev.choices[0].delta && ev.choices[0].delta.content;
           if(typeof ch === 'string' && ch){ fullText += ch; if(onChunk) onChunk(ch); }
@@ -2664,7 +2681,7 @@
             buffer += decoder.decode();
             if(buffer.trim()) handleBlock(buffer);
             if(streamError) throw streamError;
-            if(!finalResponse && !fullText) throw new Error('Kie.ai tidak mengirim data apa pun lewat streaming. Coba lagi.');
+            if(!finalResponse && !fullText) throw new Error('GPT-6.2 Sol tidak mengirim data apa pun lewat streaming. Coba lagi.');
             var data = finalResponse || {};
             if(fullText && typeof data.output_text !== 'string') data.output_text = fullText;
             return data;
@@ -2681,7 +2698,7 @@
       }
       return pump();
     }
-    /* Kie.ai TANPA batas waktu: tidak ada AbortController dan tidak ada
+    /* GPT-6.2 Sol TANPA batas waktu: tidak ada AbortController dan tidak ada
        timeout sama sekali — GPT-6.2 Sol dibiarkan memproses sampai selesai
        berapa pun lamanya, karena pembuatan aplikasi utuh bisa lama.
        Permintaan memakai streaming (stream: true) supaya hasil tiba
@@ -2702,7 +2719,7 @@
         if(onProgress) onProgress(Math.floor((Date.now() - startedAt) / 1000), received);
       }, 1000);
       /* AbortController di sini KHUSUS untuk tombol berhenti manual —
-         bukan batas waktu: tidak ada timer yang memicunya, permintaan Kie
+         bukan batas waktu: tidak ada timer yang memicunya, permintaan GPT-6.2 Sol
          tetap dibiarkan memproses sampai selesai selama tidak dihentikan. */
       var controller = window.AbortController ? new AbortController() : null;
       if(controller) genAbort = controller;
@@ -2720,10 +2737,10 @@
         signal: controller ? controller.signal : undefined
       }).then(function(r){
         if(!r.ok) return r.text().then(function(t){
-          var msg = 'Permintaan Kie.ai gagal (' + r.status + ').';
-          if(r.status === 401 || r.status === 403) msg += ' Masalah kunci API Kie.ai — periksa kunci yang ditempel, apakah kunci diizinkan memakai model GPT-6.2 Sol, dan apakah IP ini diizinkan.';
-          else if(r.status === 429) msg += ' Kuota/kredit Kie.ai habis atau batas laju tercapai — periksa saldo kredit di dashboard Kie.ai.';
-          else if(r.status >= 500) msg += ' Server Kie.ai sedang bermasalah.';
+          var msg = 'Permintaan GPT-6.2 Sol gagal (' + r.status + ').';
+          if(r.status === 401 || r.status === 403) msg += ' Masalah kunci API GPT-6.2 Sol — periksa kunci yang ditempel, apakah kunci diizinkan memakai model GPT-6.2 Sol, dan apakah IP ini diizinkan.';
+          else if(r.status === 429) msg += ' Kuota/kredit GPT-6.2 Sol habis atau batas laju tercapai — periksa saldo kredit kunci yang dipakai.';
+          else if(r.status >= 500) msg += ' Server GPT-6.2 Sol sedang bermasalah.';
           try { var parsed = JSON.parse(t); var em = (parsed.error && parsed.error.message) || parsed.message || parsed.msg; if(em) msg += ' ' + String(em).slice(0, 180); }
           catch(ignore) { if(t) msg += ' ' + t.slice(0, 120); }
           var err = new Error(msg);
@@ -2803,7 +2820,7 @@
            kosong, kuotanya habis, maupun saat permintaannya gagal. */
         var selChat = $('modelSelect').value;
         var kieChatMode = selChat === KIE_MODEL;
-        var chatEngineName = selChat === 'local' ? 'Generator Lokal' : (kieChatMode ? 'GPT-6.2 Sol (Kie.ai)' : 'Gemini (' + selChat + ')');
+        var chatEngineName = selChat === 'local' ? 'Generator Lokal' : (kieChatMode ? 'GPT-6.2 Sol' : 'Gemini (' + selChat + ')');
         var chatTyping = null;
         var beginChat = function(){
           setBusy(true);
@@ -2835,13 +2852,13 @@
         var keyChatOk = kieChatMode ? getKieKey().length > 10 : (getApiKey().length > 10 && !quotaExhausted());
         if(!keyChatOk){
           var whyNoKey = kieChatMode
-            ? 'kunci Kie.ai belum diisi'
+            ? 'kunci GPT-6.2 Sol belum diisi'
             : (getApiKey().length > 10 ? 'kuota Gemini hari ini sudah habis (reset tengah malam WIB)' : 'kunci API Gemini belum diisi');
           addMsg('bot',
             '<p>Model yang aktif sekarang <b>' + escHtml(chatEngineName) + '</b>, tapi ' + whyNoKey + ' — jadi mesin ini belum bisa menjawab.</p>' +
             '<p>Selama model ini aktif, <b>semua</b> jawaban dan pembuatan aplikasi hanya dari ' + escHtml(chatEngineName) + ' — saya tidak menjawab diam-diam pakai Otak Lokal. Isi kuncinya lewat tombol di bawah, atau ganti sendiri modelnya ke <b>Generator Lokal</b> kalau mau dijawab Otak Lokal.</p>',
             [
-              { label: kieChatMode ? 'Isi kunci Kie.ai' : 'Isi kunci API', solid: true, fn: function(){ openDrawer(); setKeySection(true, kieChatMode ? 'kie' : 'gemini'); (kieChatMode ? $('kieKey') : $('apiKey')).focus(); } },
+              { label: kieChatMode ? 'Isi kunci GPT-6.2 Sol' : 'Isi kunci API', solid: true, fn: function(){ openDrawer(); setKeySection(true, kieChatMode ? 'kie' : 'gemini'); (kieChatMode ? $('kieKey') : $('apiKey')).focus(); } },
               { label: 'Ganti ke Generator Lokal', fn: function(){
                   $('modelSelect').value = 'local';
                   updateEngineBadge(); renderUsage(); renderKieUsage(); refreshApiAlert(); scheduleAutoSave();
@@ -2858,7 +2875,7 @@
         }).catch(function(err){
           if(chatStopHandled) return;
           var emsg = (err && err.message) ? err.message : String(err);
-          if(err && err.name === 'TypeError') emsg = 'Tidak bisa menghubungi ' + (kieChatMode ? 'Kie.ai' : 'Gemini') + ' — periksa koneksi internet. (' + emsg + ')';
+          if(err && err.name === 'TypeError') emsg = 'Tidak bisa menghubungi ' + (kieChatMode ? 'GPT-6.2 Sol' : 'Gemini') + ' — periksa koneksi internet. (' + emsg + ')';
           if(err && err.status === 429 && !kieChatMode) refreshApiAlert();
           chatDone('<p><b>' + escHtml(chatEngineName) + ' gagal menjawab.</b></p><p>' + escHtml(emsg) + '</p><p>Saya <b>tidak</b> mengganti jawabannya dengan Otak Lokal — selama model ini aktif, yang menjawab tetap ' + escHtml(chatEngineName) + '. Periksa kunci/koneksi Bos, lalu kirim lagi pesannya.</p>');
         });
@@ -2886,7 +2903,7 @@
     /* ---------- Tombol berhenti (kotak) + kode live ----------
        syncStopBtn menampilkan tombol berhenti hanya selama pembuatan
        berjalan. stopGeneration membatalkan permintaan yang sedang jalan
-       (AbortController Gemini maupun Kie.ai — Kie controller-nya khusus
+       (AbortController Gemini maupun GPT-6.2 Sol — controller GPT-6.2 Sol-nya khusus
        berhenti manual, tanpa batas waktu) dan menghentikan animasi
        Generator Lokal. Kode yang sudah sempat diterima TIDAK dibuang:
        kalau potongannya sudah cukup membentuk aplikasi, ditutup tag-nya
@@ -3008,7 +3025,7 @@
       var localRun = function(isReviseFlag, engineNote){
         /* Generator Lokal: kode "ditulis" bertahap ke liveGen supaya tab
            Code menampilkannya langsung baris demi baris, sama seperti
-           aliran streaming dari Gemini/Kie.ai. */
+           aliran streaming dari Gemini/GPT-6.2 Sol. */
         generating = true; stopRequested = false; genStoppedHandled = false;
         if(!liveGen) liveGen = { raw: '', userPicked: false, lastRender: 0, pending: null };
         syncStopBtn();
@@ -3075,26 +3092,26 @@
               typing.innerHTML = '<span class="typing"><i></i><i></i><i></i></span> Server Gemini sedang sibuk' + (rerr && rerr.status ? ' (' + rerr.status + ')' : '') + ' — mencoba lagi otomatis dalam ' + Math.round(delay / 1000) + ' detik…';
             }, onLiveDelta, onLiveReset);
           genPromise
-          .then(function(code){ finish(code, extractTitle(code, deriveName(text)), imgData ? 'Aplikasi berhasil dibuat oleh ' + (isKie ? 'GPT-6.2 Sol' : 'Gemini') + ' sesuai perintah, dengan tampilan mengikuti gambar yang dilampirkan.' : 'Aplikasi berhasil dibuat oleh ' + (isKie ? 'GPT-6.2 Sol' : 'Gemini') + ' sesuai perintah.', isKie ? 'GPT-6.2 Sol (Kie.ai)' : 'Gemini (' + selModel + ')'); })
+          .then(function(code){ finish(code, extractTitle(code, deriveName(text)), imgData ? 'Aplikasi berhasil dibuat oleh ' + (isKie ? 'GPT-6.2 Sol' : 'Gemini') + ' sesuai perintah, dengan tampilan mengikuti gambar yang dilampirkan.' : 'Aplikasi berhasil dibuat oleh ' + (isKie ? 'GPT-6.2 Sol' : 'Gemini') + ' sesuai perintah.', isKie ? 'GPT-6.2 Sol' : 'Gemini (' + selModel + ')'); })
           .catch(function(err){
             if(stopRequested){ if(!genStoppedHandled) handleStopped(); return; }
             stopGenProgress();
             endLiveGen();
             setBusy(false);
-            var provName = isKie ? 'Kie.ai' : 'Gemini';
+            var provName = isKie ? 'GPT-6.2 Sol' : 'Gemini';
             var msg = (err && err.message) ? err.message : String(err);
             if(err && err.name === 'TypeError') msg = 'Tidak bisa menghubungi ' + provName + ' — periksa koneksi internet, lalu coba lagi. (' + msg + ')';
             if(err && err.status === 429){
               if(isKie){
-                typing.innerHTML = '<p><b>Kuota/kredit Kie.ai habis.</b></p><p>Kie.ai membalas error 429 — kuota atau kredit kunci Kie.ai ini sudah habis, atau batas laju tercapai. Periksa saldo kredit di dashboard Kie.ai, atau lanjut sekarang pakai Generator Lokal:</p>';
+                typing.innerHTML = '<p><b>Kuota/kredit GPT-6.2 Sol habis.</b></p><p>GPT-6.2 Sol membalas error 429 — kuota atau kredit kunci ini sudah habis, atau batas laju tercapai. Periksa saldo kredit kunci yang dipakai, atau lanjut sekarang pakai Generator Lokal:</p>';
               } else {
                 typing.innerHTML = '<p><b>Kuota API key habis.</b></p><p>Gemini membalas error 429 — kuota kunci API ini sudah habis untuk hari ini. Tunggu sampai reset besok (tengah malam WIB), ganti kunci API lain lewat menu garis tiga, atau lanjut sekarang pakai Generator Lokal:</p>';
                 refreshApiAlert();
               }
             } else if(err && (err.status === 401 || err.status === 403)){
-              typing.innerHTML = '<p><b>' + (isKie ? 'Kunci Kie.ai bermasalah' : 'Permintaan Gemini gagal') + ' (' + err.status + ').</b></p><p>' + escHtml(msg) + '</p><p>Saya <b>tidak</b> mengalihkan diam-diam ke Generator Lokal — aplikasinya belum dibuat. Periksa kunci lewat tombol "Periksa kunci API", atau pilih sendiri memakai Generator Lokal:</p>';
+              typing.innerHTML = '<p><b>' + (isKie ? 'Kunci GPT-6.2 Sol bermasalah' : 'Permintaan Gemini gagal') + ' (' + err.status + ').</b></p><p>' + escHtml(msg) + '</p><p>Saya <b>tidak</b> mengalihkan diam-diam ke Generator Lokal — aplikasinya belum dibuat. Periksa kunci lewat tombol "Periksa kunci API", atau pilih sendiri memakai Generator Lokal:</p>';
             } else if(err && err.status >= 500){
-              typing.innerHTML = '<p><b>Server ' + provName + ' sedang bermasalah (' + err.status + ').</b></p><p>' + escHtml(msg) + '</p><p>' + (isKie ? 'Ini gangguan sementara dari sisi Kie.ai — tunggu sebentar lalu tekan <b>Coba lagi</b>' : 'Saya sudah <b>mencoba ulang otomatis beberapa kali</b>, tapi server Google masih penuh. Lonjakan seperti ini biasanya cuma beberapa menit — tunggu sebentar lalu tekan <b>Coba lagi</b>') + ', atau lanjut sekarang pakai Generator Lokal:</p>';
+              typing.innerHTML = '<p><b>Server ' + provName + ' sedang bermasalah (' + err.status + ').</b></p><p>' + escHtml(msg) + '</p><p>' + (isKie ? 'Ini gangguan sementara dari sisi GPT-6.2 Sol — tunggu sebentar lalu tekan <b>Coba lagi</b>' : 'Saya sudah <b>mencoba ulang otomatis beberapa kali</b>, tapi server Google masih penuh. Lonjakan seperti ini biasanya cuma beberapa menit — tunggu sebentar lalu tekan <b>Coba lagi</b>') + ', atau lanjut sekarang pakai Generator Lokal:</p>';
               var rrow = document.createElement('div'); rrow.className = 'acts';
               var rb = document.createElement('button'); rb.className = 'mini-btn solid'; rb.textContent = 'Coba lagi';
               rb.onclick = function(){
@@ -3104,7 +3121,7 @@
               rrow.appendChild(rb);
               typing.appendChild(rrow);
             } else if(isKie){
-              typing.innerHTML = '<p><b>Permintaan Kie.ai gagal.</b></p><p>' + escHtml(msg) + '</p><p>Ini error sungguhan dari Kie.ai atau koneksi — bukan batas waktu, karena permintaan Kie.ai memang tidak diberi batas waktu. Saya <b>tidak</b> mengalihkan diam-diam ke Generator Lokal — aplikasinya belum dibuat. Tekan <b>Coba lagi</b> untuk mengulang, atau pilih sendiri memakai Generator Lokal:</p>';
+              typing.innerHTML = '<p><b>Permintaan GPT-6.2 Sol gagal.</b></p><p>' + escHtml(msg) + '</p><p>Ini error sungguhan dari GPT-6.2 Sol atau koneksi — bukan batas waktu, karena permintaan GPT-6.2 Sol memang tidak diberi batas waktu. Saya <b>tidak</b> mengalihkan diam-diam ke Generator Lokal — aplikasinya belum dibuat. Tekan <b>Coba lagi</b> untuk mengulang, atau pilih sendiri memakai Generator Lokal:</p>';
               var trow = document.createElement('div'); trow.className = 'acts';
               var tb = document.createElement('button'); tb.className = 'mini-btn solid'; tb.textContent = 'Coba lagi';
               tb.onclick = function(){
@@ -3126,7 +3143,7 @@
         setBusy(false);
         clearPendingGen();
         typing.innerHTML = isKie
-          ? '<p>Model <b>GPT-6.2 Sol (Kie.ai)</b> dipilih, tapi kunci Kie.ai ' + (keyNow ? 'terlalu pendek — tempel kunci lengkapnya' : 'belum diisi') + '. Saya tidak mengalihkan diam-diam ke <b>Generator Lokal</b>.</p><p>Isi kunci Kie.ai lewat tombol pengaturan (ikon slider) — begitu ditempel, model otomatis memakai GPT-6.2 Sol dan kunci tersimpan di browser ini.</p>'
+          ? '<p>Model <b>GPT-6.2 Sol</b> dipilih, tapi kunci GPT-6.2 Sol ' + (keyNow ? 'terlalu pendek — tempel kunci lengkapnya' : 'belum diisi') + '. Saya tidak mengalihkan diam-diam ke <b>Generator Lokal</b>.</p><p>Isi kunci GPT-6.2 Sol lewat tombol pengaturan (ikon slider) — begitu ditempel, model otomatis memakai GPT-6.2 Sol dan kunci tersimpan di browser ini.</p>'
           : '<p>Model <b>Gemini</b> dipilih, tapi kunci API ' + (keyNow ? 'terlalu pendek — tempel kunci lengkapnya (biasanya 30+ karakter)' : 'belum diisi') + '. Saya tidak mengalihkan diam-diam ke <b>Generator Lokal</b>.</p><p>Isi kunci lewat tombol pengaturan (ikon slider) — begitu ditempel, model otomatis memakai Gemini dan kunci tersimpan di browser ini.</p>';
         offerLocalFallback();
         refreshApiAlert();
@@ -3238,7 +3255,7 @@
       if(k) storageSet(KIE_KEY_STORAGE, k); else storageDel(KIE_KEY_STORAGE);
       if(k.length > 10 && $('modelSelect').value === 'local'){
         $('modelSelect').value = KIE_MODEL;
-        toast('Kunci Kie tersimpan — model otomatis pindah ke GPT-6.2 Sol');
+        toast('Kunci GPT-6.2 Sol tersimpan — model otomatis pindah ke GPT-6.2 Sol');
         scheduleAutoSave();
       }
       updateEngineBadge();
@@ -3253,7 +3270,7 @@
       renderUsage();
       renderKieUsage();
       refreshApiAlert();
-      toast('Kunci Kie.ai dihapus dari browser ini');
+      toast('Kunci GPT-6.2 Sol dihapus dari browser ini');
     });
     $('modelSelect').addEventListener('change', function(){ updateEngineBadge(); renderUsage(); renderKieUsage(); refreshApiAlert(); scheduleAutoSave(); });
     $('apiAlertClose').addEventListener('click', function(){
@@ -3462,12 +3479,34 @@
         /* Tandai sejak intro mulai tampil: sekali tampil = cukup untuk
            seluruh sesi, walau halaman dimuat ulang di tengah intro. */
         sessionSet('farvis-intro-seen', '1');
-        introEl.addEventListener('click', dismissIntro);
+        introEl.addEventListener('click', function(){
+          /* Ketukan pertama yang membuka kunci suara intro adalah ketukan
+             "mulai" (suara + animasi dimulai bersamaan), bukan ketukan
+             "lewati" — abaikan klik yang menyertai ketukan itu. */
+          if(window.__farvisIntroUnlockAt && Date.now() - window.__farvisIntroUnlockAt < 500) return;
+          dismissIntro();
+        });
         document.addEventListener('pointerdown', introGestureSound, true);
         document.addEventListener('keydown', introGestureSound, true);
         playIntroSound();
         var introDelay = (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) ? 1400 : 3000;
-        setTimeout(dismissIntro, introDelay);
+        /* Waktu tutup intro dihitung dari saat animasinya BENAR-BENAR
+           mulai (event farvis-intro-start dari script intro), bukan dari
+           halaman dibuka — supaya intro yang tertahan kebijakan audio
+           browser tetap tampil utuh bersama suaranya. Batas aman 6 detik
+           memastikan intro tetap tertutup apa pun yang terjadi. */
+        introTimer = setTimeout(dismissIntro, 6000);
+        var armIntroDismiss = function(){
+          if(introDismissed) return;
+          clearTimeout(introTimer);
+          introTimer = setTimeout(dismissIntro, introDelay);
+        };
+        if(window.__farvisIntroPending){
+          document.addEventListener('farvis-intro-start', armIntroDismiss);
+        } else {
+          armIntroDismiss();
+          if(!introEl.classList.contains('go')) introEl.classList.add('go');
+        }
       }
     }
     $('previewFrame').srcdoc = '<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0;font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#f7f8fa;color:#66738c;text-align:center;padding:24px;font-size:14px;line-height:1.6}</style></head><body><p>Belum ada aplikasi.<br>Buat dulu dari tab Chat.</p></body></html>';
