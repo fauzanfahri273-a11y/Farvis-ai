@@ -1471,6 +1471,8 @@
     var localGenTimer = null;
     var genTypingEl = null;
     var genStopText = '';
+    var genStopGenText = '';
+    var genStopIsRevise = false;
     /* Progres file di chat: timer yang menyegarkan blok "File update · …"
        di dalam gelembung bot selagi kode ditulis, penanda revisi (label
        "Memperbarui…" vs "Menulis…"), dan potongan kode terakhir supaya
@@ -3623,6 +3625,7 @@
       if(attachedData && attachedData.isHTML){
         var imp = extractHTML(attachedData.content) || (/<html[\s>]/i.test(attachedData.content) ? attachedData.content : null);
         if(imp){
+          clearStoppedGen();
           addVersion(imp, extractTitle(imp, attachedData.name.replace(/\.html?$/i, '')), 'Impor file ' + attachedData.name);
           addMsg('bot', '<p>File <b>' + escHtml(attachedData.name) + '</b> dimuat sebagai aplikasi aktif (versi v' + currentVer().v + '). Tes di <b>Preview</b>, lihat kodenya di <b>Code</b>, atau kirim perintah revisi untuk mengubahnya.</p>', resultActs());
           clearAttach();
@@ -3635,6 +3638,20 @@
         clearAttach();
       }
       if(imgData) clearAttach();
+      /* PROYEK BERHENTI MENUNGGU DILANJUTKAN: perintah apa pun yang
+         dikirim sekarang (buat / revisi / sekadar "lanjut") melanjutkan
+         proyek yang tadi dihentikan, dari keadaan sebagiannya yang
+         tersimpan — bukan proyek baru dari nol, bukan pula obrolan yang
+         terpisah dari proyek itu. Pertanyaan/obrolan biasa tetap dijawab
+         sebagai obrolan, dan proyek berhentinya tetap menunggu perintah. */
+      var sgPending = (!generating && !chatBusy) ? loadStoppedGen() : null;
+      if(sgPending){
+        var preIntent = isRevise ? 'revise' : classifyIntent(text);
+        if(isContinueOnly(text) || preIntent === 'build' || preIntent === 'revise'){
+          continueStoppedProject(sgPending, text, genText, imgData);
+          return;
+        }
+      }
       var intent = isRevise ? 'revise' : classifyIntent(text);
       /* Gambar terlampir + kalimat tentang gambarnya ("analisis gambar ini",
          "apa isi gambar ini", "jelaskan gambar ini") = analisis gambar lewat
@@ -3813,6 +3830,63 @@
       try { var p = JSON.parse(storageGet(PENDING_GEN_STORAGE) || 'null'); return (p && p.text) ? p : null; } catch(e) { return null; }
     }
     function clearPendingGen(){ storageDel(PENDING_GEN_STORAGE); }
+    /* ---------- Proyek yang dihentikan di tengah jalan ----------
+       Saat pembuatan dihentikan pakai tombol berhenti, keadaan proyek
+       TIDAK dibuang: permintaan awal, teks pembuatan lengkap, dan kode
+       sebagian yang sudah sempat ditulis disimpan di sini (dan di
+       localStorage, terikat ke id proyek aktif, supaya tetap ada walau
+       website ditutup). Perintah APAPUN yang dikirim pengguna sesudahnya
+       — "lanjut", "tambahkan …", atau perintah lain — MELANJUTKAN proyek
+       ini dari titik berhentinya: kode sebagiannya jadi dasar, permintaan
+       awal tetap jadi acuan, dan perintah baru diterapkan sekalian.
+       Bukan mulai dari awal, bukan pula obrolan baru yang terpisah. */
+    var STOPPED_GEN_STORAGE = 'farvis-ai-stopped-gen-v1';
+    function saveStoppedGen(rec){
+      try { storageSet(STOPPED_GEN_STORAGE, JSON.stringify(rec)); } catch(e) {}
+    }
+    function loadStoppedGen(){
+      try {
+        var s = JSON.parse(storageGet(STOPPED_GEN_STORAGE) || 'null');
+        if(!s || !s.text) return null;
+        if(s.projectId && typeof activeProjectId !== 'undefined' && s.projectId !== activeProjectId) return null;
+        return s;
+      } catch(e) { return null; }
+    }
+    function clearStoppedGen(){ storageDel(STOPPED_GEN_STORAGE); }
+    /* Pesan yang isinya HANYA menyuruh lanjut ("lanjut", "lanjutkan ya",
+       "teruskan", "sambung", "continue"…) — tanpa perintah isi baru. */
+    function isContinueOnly(raw){
+      var s = ' ' + String(raw || '').toLowerCase().replace(/[^a-z\s]/g, ' ').replace(/\s+/g, ' ') + ' ';
+      if(!/\b(lanjut|lanjutkan|teruskan|sambung|sambungkan|continue|resume|terus)\b/.test(s)) return false;
+      var rest = s.replace(/\b(lanjut|lanjutkan|teruskan|sambung|sambungkan|continue|resume|terus|ya|dong|aja|saja|dulu|proyek|proyeknya|ini|itu|yang|tadi|aplikasi|aplikasinya|bos|bang|gas|kan|mah|yuk|ayo)\b/g, ' ').trim();
+      return rest.length === 0;
+    }
+    function continueStoppedProject(sg, userText, userGenText, imgData){
+      clearStoppedGen();
+      var pure = isContinueOnly(userText);
+      var cmdForInstr = pure ? 'Lanjutkan proyek yang berhenti tadi sampai selesai.' : userText;
+      var instr = 'PENTING: proyek aplikasi ini BELUM SELESAI — pembuatannya tadi DIHENTIKAN di tengah jalan, jadi kode aplikasi saat ini masih SEBAGIAN / belum tuntas (kemungkinan ada fitur yang belum ditulis atau bagian yang terpotong).\nPermintaan awal pengguna untuk aplikasi ini: "' + sg.text + '"\nPerintah pengguna sekarang: "' + cmdForInstr + '"\nTugasmu: LANJUTKAN proyek ini dari keadaannya sekarang — JANGAN mulai dari awal dan jangan membuang bagian yang sudah ditulis. Selesaikan aplikasi sampai tuntas sesuai permintaan awal, sekaligus terapkan perintah terbaru pengguna di atas. Pastikan semua fitur lengkap dan benar-benar berfungsi, tidak ada bagian yang terpotong, dan kembalikan SATU file HTML lengkap yang utuh.';
+      var useReviseBase = !!(sg.savedAsVersion && versions.length > 0);
+      var gt = instr;
+      if(!useReviseBase && sg.partial) gt += '\n\nKode sebagian yang sudah sempat ditulis sebelum berhenti (jadikan dasar, lanjutkan dari kode ini — jangan mulai dari nol):\n' + String(sg.partial).slice(0, 12000);
+      if(userGenText && userGenText !== userText) gt += '\n\n[Isi tambahan dari pengguna]\n' + String(userGenText).slice(0, 3000);
+      addMsg('bot', '<p><b>Siap, Bos — proyek yang berhenti tadi saya lanjutkan dari titik berhentinya</b>, bukan dari awal: &ldquo;' + escHtml(sg.text) + '&rdquo;.' + (pure ? '' : ' Perintah baru Bos saya terapkan sekalian sambil menyelesaikannya: &ldquo;' + escHtml(userText) + '&rdquo;') + '</p>');
+      var selM = $('modelSelect').value;
+      if(selM === 'local'){
+        /* Generator Lokal membaca perintah dari teks utama dan bekerja
+           dari template: "melanjutkan" di sini = selesaikan dulu aplikasi
+           aslinya secara utuh, lalu terapkan perintah baru sebagai revisi
+           di atasnya. */
+        if(pure){ runGeneration(sg.text, sg.text, !!sg.isRevise && versions.length > 0, null); return; }
+        if(!useReviseBase){
+          var lg = localGenerate(sg.text);
+          addVersion(lg.code, lg.name, sg.text);
+        }
+        runGeneration(userText, gt, true, null);
+        return;
+      }
+      runGeneration(pure ? sg.text : userText, gt, useReviseBase, imgData || null);
+    }
     /* ---------- Tombol berhenti (kotak) + kode live ----------
        syncStopBtn menampilkan tombol berhenti hanya selama pembuatan
        berjalan. stopGeneration membatalkan permintaan yang sedang jalan
@@ -3884,17 +3958,43 @@
       clearPendingGen();
       setBusy(false);
       var savedNote;
+      var savedAsVersion = false;
       if(partial && partial.length > 200 && /<body/i.test(partial)){
         var closed = closePartialHTML(partial);
         addVersion(closed, extractTitle(closed, deriveName(genStopText || 'Aplikasi')), genStopText || '');
+        savedAsVersion = true;
         savedNote = 'Kode yang sudah sempat ditulis tersimpan sebagai versi v' + currentVer().v + ' — tes di <b>Preview</b>, lihat di <b>Code</b>, atau lanjutkan dengan perintah revisi.';
       } else if(versions.length){
         savedNote = 'Belum ada kode baru yang cukup untuk disimpan — aplikasi versi sebelumnya tetap tersimpan seperti semula.';
       } else {
         savedNote = 'Belum ada kode yang sempat tersimpan dari pembuatan ini.';
       }
+      /* Keadaan proyek yang berhenti DISIMPAN (permintaan awal + kode
+         sebagian + proyeknya), supaya perintah pengguna berikutnya —
+         apa pun itu — melanjutkan proyek ini dari titik berhentinya. */
+      if(genStopText){
+        saveStoppedGen({
+          text: genStopText,
+          genText: genStopGenText || genStopText,
+          isRevise: !!genStopIsRevise,
+          partial: partial || cleanPartialHTML(genLastRaw || ''),
+          savedAsVersion: savedAsVersion,
+          projectId: (typeof activeProjectId !== 'undefined') ? activeProjectId : null,
+          ts: Date.now()
+        });
+      }
       if(genTypingEl){
-        genTypingEl.innerHTML = '<p><b>Pembuatan dihentikan.</b></p><div class="fp-wrap">' + fpBlockHTML(stoppedStates, 'stopped') + '</div><p>' + savedNote + '</p><p>Silakan kirim perintah baru kapan saja untuk membuat aplikasi lagi.</p>';
+        genTypingEl.innerHTML = '<p><b>Pembuatan dihentikan.</b></p><div class="fp-wrap">' + fpBlockHTML(stoppedStates, 'stopped') + '</div><p>' + savedNote + '</p><p>Proyek ini saya jeda persis di titik ini — keadaannya yang baru sebagian ini <b>tetap dipertahankan</b>. <b>Kirim perintah apa saja</b> — misalnya &ldquo;lanjut&rdquo;, &ldquo;tambahkan …&rdquo;, atau perintah lain — dan proyek ini <b>dilanjutkan dari titik berhentinya</b> sesuai perintah Bos, bukan mulai dari awal.</p>';
+        var srow = document.createElement('div'); srow.className = 'acts';
+        var sb = document.createElement('button'); sb.className = 'mini-btn solid'; sb.textContent = 'Lanjutkan proyek ini';
+        sb.onclick = function(){
+          var sgNow = loadStoppedGen();
+          if(!sgNow){ toast('Tidak ada proyek berhenti yang menunggu dilanjutkan'); return; }
+          srow.remove();
+          continueStoppedProject(sgNow, 'lanjut', 'lanjut', null);
+        };
+        srow.appendChild(sb);
+        genTypingEl.appendChild(srow);
       }
       scheduleAutoSave();
       toast('Pembuatan dihentikan');
@@ -4065,6 +4165,7 @@
       liveGen = { raw: '', userPicked: false, lastRender: 0, pending: null };
       generating = true; stopRequested = false; genStoppedHandled = false;
       genTypingEl = typing; genStopText = text;
+      genStopGenText = genText; genStopIsRevise = !!isRevise;
       genIsRevise = !!(isRevise && versions.length > 0); genLastRaw = '';
       startChatFileProgress();
       syncStopBtn();
@@ -4116,6 +4217,7 @@
         stopGenProgress();
         endLiveGen();
         clearPendingGen();
+        clearStoppedGen();
         if(typing.parentNode) typing.parentNode.remove();
         addVersion(code, name, text);
         var qaHTML = '';
