@@ -405,9 +405,13 @@
       .send-btn{ margin-left:auto; width:38px; height:38px; min-height:38px; border-radius:50%; border:none; background:var(--blue); color:#fff; display:flex; align-items:center; justify-content:center; flex:none; }
       .send-btn svg{ width:18px; height:18px; }
       .send-btn:disabled{ opacity:.45; cursor:default; }
-      .stop-btn{ width:38px; height:38px; min-height:38px; border-radius:9px; border:1.5px solid #ff5d5d; background:rgba(255,93,93,.12); color:#ff5d5d; display:flex; align-items:center; justify-content:center; flex:none; cursor:pointer; }
-      .stop-btn svg{ width:16px; height:16px; }
-      .stop-btn:hover{ background:rgba(255,93,93,.22); }
+      /* margin-left:auto sama seperti .send-btn: tombol stop selalu
+         menempel di kanan bawah composer — juga saat baris composer
+         membungkus dua baris di layar sempit — persis menggantikan
+         posisi tombol kirim selama proses berjalan. */
+      .stop-btn{ margin-left:auto; width:38px; height:38px; min-height:38px; border-radius:12px; border:none; background:#000; color:#fff; display:flex; align-items:center; justify-content:center; flex:none; cursor:pointer; }
+      .stop-btn svg{ width:15px; height:15px; }
+      .stop-btn:hover{ background:#1c1c1e; }
       .api-box{ margin-top:10px; border:1px dashed var(--line); border-radius:12px; padding:9px 11px; background:var(--surface2); }
       .api-box summary{ font-weight:600; font-size:13.5px; cursor:pointer; padding:5px 0; }
       .api-box input{ width:100%; margin-top:7px; padding:8px 10px; border:1px solid var(--line); border-radius:9px; font:inherit; font-size:13.5px; background:var(--surface); color:var(--ink); }
@@ -823,7 +827,7 @@
       .mode-seg button.on{ background:linear-gradient(120deg,#0284c7,#7c3aed); color:#fff; }
       .model-sel{ background:rgba(13,22,44,.9); border-color:var(--line); color:var(--ink); }
       .send-btn{ background:linear-gradient(135deg,#06b6d4,#6366f1,#a855f7); box-shadow:0 0 18px rgba(99,102,241,.55); }
-      .stop-btn{ background:rgba(60,10,16,.85); box-shadow:0 0 14px rgba(255,93,93,.35); }
+      .stop-btn{ background:#000; box-shadow:0 0 0 1px rgba(255,255,255,.28), 0 2px 10px rgba(0,0,0,.5); }
       .api-box{ background:rgba(10,17,34,.85); border-color:var(--line); }
       .api-box input{ background:#0a1122; border-color:var(--line); color:var(--ink); }
       .pin-row input{ background:#0a1122; border-color:var(--line); color:var(--ink); }
@@ -1183,6 +1187,13 @@
     var localGenTimer = null;
     var genTypingEl = null;
     var genStopText = '';
+    /* Status jawaban obrolan yang sedang berjalan (mesin AI maupun Otak
+       Lokal): tombol berhenti yang sama juga menghentikan jawaban chat,
+       bukan cuma pembuatan aplikasi. */
+    var chatBusy = false;
+    var chatTimer = null;
+    var chatTypingEl = null;
+    var chatStopHandled = false;
 
     /* ---------- Penyimpanan (kunci API, auto save, suara) ---------- */
     var API_KEY_STORAGE = 'farvis-ai-gemini-key';
@@ -1416,7 +1427,7 @@
           badge.textContent = 'Mesin aktif: GPT-6.2 Sol (Kie.ai)';
           if(drawerTag) drawerTag.textContent = 'tersimpan · GPT-6.2 aktif';
         } else {
-          badge.textContent = 'Mesin aktif: Generator Lokal (kunci Kie.ai belum diisi)';
+          badge.textContent = 'Mesin aktif: GPT-6.2 Sol (Kie.ai) — kunci belum diisi';
           if(drawerTag) drawerTag.textContent = key.length > 10 ? 'tersimpan' : 'belum diisi';
         }
         status.textContent = key.length > 10
@@ -1436,7 +1447,7 @@
         status.className = 'api-status';
         if(drawerTag) drawerTag.textContent = 'tersimpan';
       } else if(model !== 'local'){
-        badge.textContent = 'Mesin aktif: Generator Lokal (kunci Gemini belum diisi)';
+        badge.textContent = 'Mesin aktif: Gemini (' + model + ') — kunci belum diisi';
         status.textContent = 'Model Gemini dipilih, tapi kunci API belum diisi — tempel kunci di atas supaya Gemini aktif.';
         status.className = 'api-status';
         if(drawerTag) drawerTag.textContent = 'belum diisi';
@@ -2188,15 +2199,15 @@
       el.className = 'api-alert' + (state === 'exhausted' ? ' exhausted' : '');
       if(state === 'exhausted'){
         $('apiAlertTitle').textContent = 'Kunci API habis';
-        $('apiAlertText').textContent = 'Kuota kunci API Gemini sudah habis untuk hari ini (Gemini membalas error 429 atau batas harian perkiraan tercapai). Tunggu sampai reset tengah malam WIB, atau pakai Generator Lokal sementara.';
+        $('apiAlertText').textContent = 'Kuota kunci API Gemini sudah habis untuk hari ini (Gemini membalas error 429 atau batas harian perkiraan tercapai). Selama model Gemini aktif, semua jawaban tetap dari Gemini — bot tidak beralih sendiri ke Otak Lokal. Tunggu sampai reset tengah malam WIB, atau ganti model ke Generator Lokal lewat tombol di bawah.';
         $('apiAlertAction').textContent = 'Pakai Generator Lokal';
       } else if(kieMode){
         $('apiAlertTitle').textContent = 'Kunci Kie.ai belum diisi';
-        $('apiAlertText').textContent = 'Model GPT-6.2 Sol dipilih, tapi kunci Kie.ai belum diisi, jadi bot memakai Otak Lokal FARVIS AI. Isi kunci Kie.ai lewat menu garis tiga di kiri atas supaya pembuatan aplikasi memakai GPT-6.2 Sol.';
+        $('apiAlertText').textContent = 'Model GPT-6.2 Sol dipilih, tapi kunci Kie.ai belum diisi. Selama model ini aktif, semua jawaban dan pembuatan aplikasi hanya dari GPT-6.2 Sol — bot tidak beralih sendiri ke Otak Lokal. Isi kunci Kie.ai lewat menu garis tiga di kiri atas, atau ganti model ke Generator Lokal di pemilih model.';
         $('apiAlertAction').textContent = 'Isi kunci Kie.ai';
       } else {
         $('apiAlertTitle').textContent = 'Kunci API belum diisi';
-        $('apiAlertText').textContent = 'Gemini belum bisa dipakai, jadi bot memakai Otak Lokal FARVIS AI. Isi kunci API Gemini lewat menu garis tiga di kiri atas supaya pembuatan aplikasi memakai Gemini.';
+        $('apiAlertText').textContent = 'Model Gemini dipilih, tapi kunci API Gemini belum diisi. Selama model Gemini aktif, semua jawaban dan pembuatan aplikasi hanya dari Gemini — bot tidak beralih sendiri ke Otak Lokal. Isi kunci API Gemini lewat menu garis tiga di kiri atas, atau ganti model ke Generator Lokal di pemilih model.';
         $('apiAlertAction').textContent = 'Isi kunci API';
       }
       el.style.display = 'flex';
@@ -2242,6 +2253,11 @@
       if(/hapus proyek|menghapus proyek/.test(t)) return '<p>Cara hapus proyek: buka tab <b>Files</b>, gulir ke bagian <b>PROYEK TERSIMPAN</b>, tekan tombol <b>Hapus</b> di proyek yang mau dihapus, lalu konfirmasi. Proyek yang sedang dibuka juga bisa dihapus — website otomatis pindah ke proyek lain atau membuat proyek kosong baru.</p>';
       if(/(cara|gimana|bagaimana).*(pakai|buat aplikasi|mulai|kerja)|cara pakai/.test(t)) return '<p>Cara pakainya gampang, Bos:</p><p>1. Di tab <b>Chat</b>, jelaskan aplikasi yang mau dibuat — misalnya "buatkan aplikasi kasir untuk warung kopi".<br>2. Aplikasi langsung dibuat dan bisa dites di tab <b>Preview</b>.<br>3. Mau mengubah? Kirim pesan perubahan, misalnya "ganti warna jadi ungu", atau awali dengan <b>revisi:</b>.<br>4. Sapaan dan pertanyaan biasa seperti ini saya jawab sebagai obrolan — tidak langsung saya buatkan aplikasi.</p>';
       if(/bisa (apa|buat apa|saja)|fitur|kemampuan|contoh aplikasi/.test(t)) return '<p>Saya bisa membuat aplikasi web satu file yang langsung berfungsi, misalnya: <b>kasir</b> (produk, keranjang, bayar, riwayat transaksi), <b>daftar tugas</b> (dengan filter Semua/Aktif/Selesai), <b>kalkulator</b> (dengan riwayat hitung), <b>catatan</b>, <b>kuis</b>, dan <b>pengelola daftar</b> (siswa, barang, kontak, dan lain-lain) — menunya beda-beda mengikuti jenisnya. Tinggal jelaskan aplikasinya, nanti saya buatkan. Revisi warna, ganti nama, dan ganti jenis aplikasi juga bisa.</p>';
+      if(/(bisa|boleh|siap).{0,14}(di ?pakai|di ?gunakan)|sudah bisa|udah bisa|siap pakai/.test(t)){
+        var nmUse = brainCtx.lastName || (currentVer() ? currentVer().name : '');
+        if(currentVer()) return '<p>Sudah bisa dipakai, Bos! Aplikasi <b>' + escHtml(nmUse) + '</b> (versi v' + currentVer().v + ') sudah jadi sebagai satu file HTML utuh — tes langsung di tab <b>Preview</b>, semua tombol dan fiturnya berfungsi di bingkai HP itu. Mau disimpan? Unduh file-nya lewat tombol <b>Unduh HTML</b>. Mau diubah? Tulis saja perubahannya, atau awali dengan kata <b>revisi:</b></p>';
+        return '<p>Belum ada aplikasi yang dibuat di proyek ini, Bos — jadi belum ada yang bisa dipakai. Jelaskan saja aplikasi yang diinginkan, langsung saya buatkan.</p>';
+      }
       if(/(aplikasi|proyek) (saya|ku|yang tadi|barusan)|yang tadi|barusan dibuat/.test(t)){
         var nm = brainCtx.lastName || (currentVer() ? currentVer().name : '');
         if(nm) return '<p>Aplikasi yang terakhir aktif: <b>' + escHtml(nm) + '</b>' + (currentVer() ? ' (versi v' + currentVer().v + ')' : '') + '. Tes di tab <b>Preview</b>, lihat kode di <b>Code</b>, unduh di <b>Files</b>. Mau diubah? Tulis saja perubahannya, misalnya "ganti warna jadi biru" atau "ganti nama jadi ' + escHtml(nm) + ' Pro".</p>';
@@ -2251,17 +2267,56 @@
       if(/^( )(halo+|hallo|hello|hei+|hai+|hi|pagi|siang|sore|malam|selamat|assalamu|tes|test|ping|permisi|oi|bang|bos|bro)\b/.test(t)) return '<p>Halo juga, Bos! Selamat ' + salam + '. Saya FARVIS AI — mau dibuatkan aplikasi, revisi aplikasi yang ada, atau tanya-tanya dulu? Jelaskan saja di sini, saya kerjakan.</p>';
       return '<p>Siap, Bos — pesan itu saya tangkap sebagai <b>obrolan</b>, jadi tidak saya buatkan aplikasi.</p><p>' + (keyOk ? 'Saya jawab sebisanya di sini. ' : 'Untuk pertanyaan umum, jawaban Otak Lokal saya terbatas seputar website ini dan pembuatan aplikasi — obrolan bebas lebih pintar kalau kunci API Gemini diisi lewat tombol pengaturan (ikon slider). ') + 'Kalau Bos mau dibuatkan aplikasi, jelaskan saja aplikasinya — misalnya "buatkan aplikasi kasir warna ungu" — langsung saya buat. Mau mengubah aplikasi yang ada juga bisa: tulis saja perubahannya.</p>';
     }
+    /* Konteks obrolan untuk mesin AI (Gemini & Kie): status aplikasi aktif
+       + riwayat obrolan terakhir dari panel chat. Tanpa ini model hanya
+       menerima satu pesan terbaru dan menjawab bingung pada pertanyaan
+       lanjutan seperti "itu udah bisa dipakai?" — padahal jawaban dan
+       aplikasi yang dimaksud ada persis di pesan-pesan sebelumnya. */
+    function chatContextBlock(){
+      var lines = [];
+      var v = null;
+      try { v = currentVer(); } catch(e) {}
+      if(v && v.name){
+        lines.push('STATUS APLIKASI SAAT INI: aplikasi aktif bernama "' + v.name + '" (versi v' + v.v + ') SUDAH SELESAI dibuat sebagai satu file HTML utuh dan SUDAH BISA dipakai: pengguna bisa mengetesnya langsung di tab Preview, melihat kodenya di tab Code, dan mengunduh file HTML-nya. Kalau pengguna bertanya apakah aplikasi itu sudah bisa dipakai, jawab: sudah bisa, dan arahkan ke Preview.');
+      } else {
+        lines.push('STATUS APLIKASI SAAT INI: belum ada aplikasi yang dibuat pada proyek ini.');
+      }
+      var turns = [];
+      try {
+        serializeChat().forEach(function(m){
+          var tmp = document.createElement('div');
+          tmp.innerHTML = m.html || '';
+          var t = (tmp.textContent || '').replace(/\s+/g, ' ').trim();
+          if(t) turns.push({ who: m.who, text: t.slice(0, 600) });
+        });
+      } catch(e) {}
+      /* Pesan terakhir di panel adalah pesan pengguna yang sedang dijawab
+         ini — keluarkan dari riwayat supaya tidak dobel. */
+      if(turns.length && turns[turns.length - 1].who === 'user') turns.pop();
+      turns = turns.slice(-10);
+      if(turns.length){
+        lines.push('RIWAYAT OBROLAN SEBELUMNYA (jawabanmu sendiri ada di sini — pakai sebagai konteks):');
+        turns.forEach(function(tn){ lines.push((tn.who === 'user' ? 'Pengguna: ' : 'FARVIS AI: ') + tn.text); });
+      }
+      return lines.join('\n');
+    }
+    var CHAT_INSTR = 'Kamu adalah FARVIS AI, asisten ramah berbahasa Indonesia di dalam website pembuat aplikasi. IDENTITASMU SELALU "Farvis AI", apa pun mesin yang sedang menjalankanmu: JANGAN PERNAH memperkenalkan diri atau menyebut dirimu sebagai GPT, ChatGPT, Gemini, Google AI, atau nama model/perusahaan lain. Kalau pengguna bertanya siapa kamu atau model apa kamu, jawab bahwa kamu adalah Farvis AI. Pengguna sedang MENGOBROL, bukan meminta dibuatkan aplikasi. Bersama pesan ini dilampirkan STATUS APLIKASI SAAT INI dan RIWAYAT OBROLAN SEBELUMNYA — kamu BISA melihat jawabanmu sendiri sebelumnya, jadi gunakan konteks itu: kalau pengguna bertanya tentang hal yang sudah dibahas atau aplikasi yang baru dibuat (misalnya memakai kata "itu" atau "yang tadi"), jawab langsung berdasarkan konteks tersebut. JANGAN menjawab bingung, JANGAN mengaku tidak tahu yang mana, dan JANGAN meminta pengguna mengirim ulang penjelasan yang sudah ada di riwayat. Jawab singkat, jelas, dan membantu dalam bahasa Indonesia. JANGAN membuat kode HTML atau aplikasi dalam jawaban ini.';
     function geminiChat(promptText){
       var key = getApiKey();
       var model = $('modelSelect').value;
-      var instr = 'Kamu adalah FARVIS AI, asisten ramah berbahasa Indonesia di dalam website pembuat aplikasi. Pengguna sedang MENGOBROL, bukan meminta dibuatkan aplikasi. Jawab sebagai obrolan biasa: singkat, jelas, dan membantu. JANGAN membuat kode HTML atau aplikasi dalam jawaban ini. Kalau pengguna ternyata menjelaskan aplikasi yang ingin dibuat, minta dia mengirim ulang penjelasannya sebagai perintah pembuatan aplikasi.';
-      var parts = [{ text: instr + '\n\nPesan pengguna: ' + promptText }];
+      var parts = [{ text: CHAT_INSTR + '\n\n' + chatContextBlock() + '\n\nPesan terbaru pengguna: ' + promptText }];
+      /* AbortController bersama (genAbort): tombol berhenti di composer
+         membatalkan jawaban chat Gemini yang sedang ditunggu, sama seperti
+         jawaban Kie.ai dan pembuatan aplikasi. */
+      var controller = window.AbortController ? new AbortController() : null;
+      if(controller) genAbort = controller;
       function tryChat(left){
         bumpUsage();
         return fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-          body: JSON.stringify({ contents: [{ parts: parts }], generationConfig: { temperature: 0.6 } })
+          body: JSON.stringify({ contents: [{ parts: parts }], generationConfig: { temperature: 0.6 } }),
+          signal: controller ? controller.signal : undefined
         }).then(function(r){
           if(!r.ok){
             if(r.status === 429) markQuotaExhausted();
@@ -2282,7 +2337,13 @@
           throw err;
         });
       }
-      return tryChat(2);
+      return tryChat(2).then(function(t){
+        if(controller && genAbort === controller) genAbort = null;
+        return t;
+      }, function(e){
+        if(controller && genAbort === controller) genAbort = null;
+        throw e;
+      });
     }
 
     /* ---------- Chat ---------- */
@@ -2608,8 +2669,7 @@
       });
     }
     function kieChat(promptText){
-      var instr = 'Kamu adalah FARVIS AI, asisten ramah berbahasa Indonesia di dalam website pembuat aplikasi. Pengguna sedang MENGOBROL, bukan meminta dibuatkan aplikasi. Jawab sebagai obrolan biasa: singkat, jelas, dan membantu. JANGAN membuat kode HTML atau aplikasi dalam jawaban ini. Kalau pengguna ternyata menjelaskan aplikasi yang ingin dibuat, minta dia mengirim ulang penjelasannya sebagai perintah pembuatan aplikasi.';
-      return kieRequest(instr, 'Pesan pengguna: ' + promptText, null).then(function(data){
+      return kieRequest(CHAT_INSTR, chatContextBlock() + '\n\nPesan terbaru pengguna: ' + promptText, null).then(function(data){
         var text = kieExtractText(data).trim();
         if(!text) throw new Error('Jawaban GPT-6.2 Sol kosong');
         return text;
@@ -2658,25 +2718,74 @@
       var intent = isRevise ? 'revise' : classifyIntent(text);
       if(intent === 'revise') isRevise = true;
       if(intent === 'chat'){
-        setBusy(true);
-        var chatTyping = addMsg('bot', '<span class="typing"><i></i><i></i><i></i></span> Sedang mengetik…');
+        /* ATURAN MESIN MENYELURUH (permintaan Bos): mesin yang dipilih di
+           pemilih model berlaku untuk SEMUA balasan — yang menjawab
+           pertanyaan maupun yang membuat program. Generator Lokal dipilih
+           → Otak Lokal yang menjawab. GPT/Gemini dipilih → mesin itu juga
+           yang menjawab obrolan, TANPA pengecualian: tidak ada jawaban
+           yang diam-diam dialihkan ke Otak Lokal, baik saat kuncinya
+           kosong, kuotanya habis, maupun saat permintaannya gagal. */
+        var selChat = $('modelSelect').value;
+        var kieChatMode = selChat === KIE_MODEL;
+        var chatEngineName = selChat === 'local' ? 'Generator Lokal' : (kieChatMode ? 'GPT-6.2 Sol (Kie.ai)' : 'Gemini (' + selChat + ')');
+        var chatTyping = null;
+        var beginChat = function(){
+          setBusy(true);
+          chatBusy = true; chatStopHandled = false;
+          syncStopBtn();
+          chatTyping = addMsg('bot', '<span class="typing"><i></i><i></i><i></i></span> Sedang mengetik…');
+          chatTypingEl = chatTyping;
+        };
         var chatDone = function(html){
-          if(chatTyping.parentNode) chatTyping.parentNode.remove();
+          if(chatTimer){ clearTimeout(chatTimer); chatTimer = null; }
+          if(chatTyping && chatTyping.parentNode) chatTyping.parentNode.remove();
+          chatTyping = null; chatTypingEl = null;
+          chatBusy = false;
+          syncStopBtn();
           addMsg('bot', html);
           setBusy(false);
         };
-        var keyChat = getApiKey();
-        var kieChatMode = $('modelSelect').value === KIE_MODEL;
-        var useGeminiChat = $('modelSelect').value !== 'local' && (kieChatMode ? getKieKey().length > 10 : (keyChat.length > 10 && !quotaExhausted()));
-        if(useGeminiChat){
-          (kieChatMode ? kieChat(genText) : geminiChat(genText)).then(function(reply){
-            chatDone('<p>' + escHtml(reply).replace(/\n/g, '<br>') + '</p>');
-          }).catch(function(){
-            chatDone(localBrainReply(text));
-          });
-        } else {
-          setTimeout(function(){ chatDone(localBrainReply(text)); }, 450);
+        var localChatAnswer = function(){
+          beginChat();
+          chatTimer = setTimeout(function(){
+            chatTimer = null;
+            if(!chatStopHandled) chatDone(localBrainReply(text));
+          }, 450);
+        };
+        if(selChat === 'local'){
+          localChatAnswer();
+          return;
         }
+        var keyChatOk = kieChatMode ? getKieKey().length > 10 : (getApiKey().length > 10 && !quotaExhausted());
+        if(!keyChatOk){
+          var whyNoKey = kieChatMode
+            ? 'kunci Kie.ai belum diisi'
+            : (getApiKey().length > 10 ? 'kuota Gemini hari ini sudah habis (reset tengah malam WIB)' : 'kunci API Gemini belum diisi');
+          addMsg('bot',
+            '<p>Model yang aktif sekarang <b>' + escHtml(chatEngineName) + '</b>, tapi ' + whyNoKey + ' — jadi mesin ini belum bisa menjawab.</p>' +
+            '<p>Selama model ini aktif, <b>semua</b> jawaban dan pembuatan aplikasi hanya dari ' + escHtml(chatEngineName) + ' — saya tidak menjawab diam-diam pakai Otak Lokal. Isi kuncinya lewat tombol di bawah, atau ganti sendiri modelnya ke <b>Generator Lokal</b> kalau mau dijawab Otak Lokal.</p>',
+            [
+              { label: kieChatMode ? 'Isi kunci Kie.ai' : 'Isi kunci API', solid: true, fn: function(){ openDrawer(); setKeySection(true, kieChatMode ? 'kie' : 'gemini'); (kieChatMode ? $('kieKey') : $('apiKey')).focus(); } },
+              { label: 'Ganti ke Generator Lokal', fn: function(){
+                  $('modelSelect').value = 'local';
+                  updateEngineBadge(); renderUsage(); renderKieUsage(); refreshApiAlert(); scheduleAutoSave();
+                  localChatAnswer();
+                } }
+            ]);
+          refreshApiAlert();
+          return;
+        }
+        beginChat();
+        (kieChatMode ? kieChat(genText) : geminiChat(genText)).then(function(reply){
+          if(chatStopHandled) return;
+          chatDone('<p>' + escHtml(reply).replace(/\n/g, '<br>') + '</p>');
+        }).catch(function(err){
+          if(chatStopHandled) return;
+          var emsg = (err && err.message) ? err.message : String(err);
+          if(err && err.name === 'TypeError') emsg = 'Tidak bisa menghubungi ' + (kieChatMode ? 'Kie.ai' : 'Gemini') + ' — periksa koneksi internet. (' + emsg + ')';
+          if(err && err.status === 429 && !kieChatMode) refreshApiAlert();
+          chatDone('<p><b>' + escHtml(chatEngineName) + ' gagal menjawab.</b></p><p>' + escHtml(emsg) + '</p><p>Saya <b>tidak</b> mengganti jawabannya dengan Otak Lokal — selama model ini aktif, yang menjawab tetap ' + escHtml(chatEngineName) + '. Periksa kunci/koneksi Bos, lalu kirim lagi pesannya.</p>');
+        });
         return;
       }
       runGeneration(text, genText, isRevise, imgData);
@@ -2707,8 +2816,37 @@
        kalau potongannya sudah cukup membentuk aplikasi, ditutup tag-nya
        lalu disimpan sebagai versi baru; versi lama pun tetap utuh. */
     function syncStopBtn(){
+      /* Tombol stop tampil selama ADA proses berjalan — pembuatan aplikasi
+         (generating) maupun jawaban obrolan (chatBusy) — dan selalu
+         MENGGANTIKAN tombol kirim di posisi yang sama persis: kanan bawah
+         composer. Tombol stop adalah elemen terakhir yang tampil di baris
+         composer, jadi posisinya persis di tempat tombol kirim; tombol
+         kirim disembunyikan selama proses berjalan dan muncul lagi begitu
+         proses selesai atau dihentikan. */
+      var active = generating || chatBusy;
       var b = $('btnStopGen');
-      if(b) b.style.display = generating ? 'flex' : 'none';
+      if(b) b.style.display = active ? 'flex' : 'none';
+      var s = $('btnSend');
+      if(s) s.style.display = active ? 'none' : '';
+    }
+    /* Menghentikan jawaban obrolan yang sedang berjalan: batalkan
+       permintaan ke mesin AI (AbortController bersama genAbort), batalkan
+       timer jawaban Otak Lokal, lalu ganti gelembung "sedang mengetik"
+       jadi catatan dihentikan. */
+    function stopChat(){
+      if(chatStopHandled) return;
+      chatStopHandled = true;
+      if(chatTimer){ clearTimeout(chatTimer); chatTimer = null; }
+      if(genAbort){ try { genAbort.abort(); } catch(e) {} genAbort = null; }
+      if(chatTypingEl){
+        chatTypingEl.innerHTML = '<p><b>Jawaban dihentikan.</b></p><p>Silakan kirim pesan baru kapan saja.</p>';
+        chatTypingEl = null;
+      }
+      chatBusy = false;
+      syncStopBtn();
+      setBusy(false);
+      scheduleAutoSave();
+      toast('Jawaban dihentikan');
     }
     function endLiveGen(){
       liveGen = null;
@@ -2752,6 +2890,10 @@
       toast('Pembuatan dihentikan');
     }
     function stopGeneration(){
+      /* Satu tombol berhenti untuk semua proses: kalau yang sedang jalan
+         jawaban obrolan, hentikan obrolannya; kalau pembuatan aplikasi,
+         hentikan pembuatannya. */
+      if(chatBusy && !generating){ stopChat(); return; }
       if(!generating || stopRequested) return;
       stopRequested = true;
       if(genAbort){ try { genAbort.abort(); } catch(e) {} }
