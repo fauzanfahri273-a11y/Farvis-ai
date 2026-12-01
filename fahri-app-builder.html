@@ -632,6 +632,7 @@
       .qwen-del-btn svg{ width:17px; height:17px; flex:none; }
       .qwen-del-btn:hover{ background:rgba(255,93,93,.18); }
       .qwen-del-hint{ margin:7px 2px 0; font-size:12px; line-height:1.5; color:var(--ink3); }
+      .qwen-light-note{ margin:10px 2px 0; font-size:12px; line-height:1.55; color:var(--ink2); border:1px dashed var(--line); border-radius:10px; padding:8px 10px; background:var(--surface2); }
       .chips{ display:flex; gap:8px; flex-wrap:wrap; margin:14px 2px 0; }
       .chip{ border:1px solid var(--line); background:var(--surface); border-radius:999px; padding:8px 14px; font-size:14px; color:var(--ink2); min-height:38px; }
       .chip:hover{ border-color:var(--blue); color:var(--blue); }
@@ -942,12 +943,16 @@
                   <span class="acc-title">Otak Lokal — Farvis AI</span>
                   <span class="acc-short" id="qwenShortStatus">Belum diunduh</span>
                 </div>
-                <div class="api-status" id="qwenStatus">Model AI lokal ±2 GB yang jalan di browser ini. Diunduh otomatis sekali saat pertama dipilih, lalu bisa dipakai offline.</div>
+                <div class="api-status" id="qwenStatus">Model AI lokal ±2 GB yang jalan di browser ini. Diunduh otomatis sekali saat pertama dipakai, lalu bisa dipakai offline.</div>
                 <div class="qdl-bar" id="qwenBar" style="display:none"><div class="qdl-fill" id="qwenBarFill"></div></div>
                 <div class="qdl-meta" id="qwenMeta" style="display:none"></div>
                 <div class="api-btn-row">
                   <button class="row-btn" id="btnQwenLoad" type="button">Unduh &amp; aktifkan Farvis AI</button>
                 </div>
+                <div class="api-btn-row" id="qwenOffWrap" style="display:none">
+                  <button class="row-btn" id="btnQwenOff" type="button">Matikan mesin lokal sekarang</button>
+                </div>
+                <p class="qwen-light-note"><b>Mode ringan:</b> GPT-6.2 Sol dan Gemini bekerja di server, jadi HP tetap ringan — pakai keduanya untuk sehari-hari. Farvis AI (lokal) bekerja di GPU HP sendiri dan memang berat: mesinnya sekarang hanya menyala saat benar-benar dipakai, tidak menyala otomatis saat website dibuka atau modelnya sekadar dipilih, dan mati sendiri setelah 45 detik tidak dipakai. Kalau HP terasa berat, tekan &quot;Matikan mesin lokal sekarang&quot; — RAM &amp; GPU langsung bebas, modelnya tetap tersimpan.</p>
                 <div class="qwen-delete" id="qwenDeleteWrap" style="display:none">
                   <button class="qwen-del-btn" id="btnQwenDelete" type="button">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
@@ -3348,7 +3353,7 @@
         else if(qwenState === 'loading') st.textContent = (qwenCachedFlag() ? 'Memuat model dari penyimpanan browser…' : 'Mengunduh model…') + (sizeTxt ? ' (' + sizeTxt + ')' : '') + ' Jangan tutup halaman selama proses berjalan.';
         else if(qwenState === 'error') st.textContent = 'Pemuatan terakhir gagal. Periksa koneksi internet, lalu coba lagi — bagian yang sudah terunduh biasanya dilanjutkan dari cache browser.';
         else if(!qwenWebGPUOk()) st.textContent = 'Browser ini tidak mendukung WebGPU, jadi Farvis AI belum bisa jalan di sini. Coba Chrome/Edge versi terbaru.';
-        else if(qwenCachedFlag()) st.textContent = 'Model sudah terunduh di browser ini. Mesinnya dimatikan otomatis saat tidak dipakai supaya HP tetap ringan — mesin menyala lagi otomatis begitu Farvis AI dipakai, tanpa unduh ulang.';
+        else if(qwenCachedFlag()) st.textContent = 'Model sudah terunduh di browser ini. Mesinnya mati otomatis setelah 45 detik tidak dipakai supaya HP tetap ringan — mesin menyala lagi otomatis begitu Farvis AI dipakai, tanpa unduh ulang.';
         else st.textContent = 'Model AI lokal ±2 GB yang jalan di browser ini. Diunduh otomatis sekali saat pertama dipilih, lalu bisa dipakai offline.';
         st.className = 'api-status' + (qwenState === 'ready' ? ' ok' : '');
       }
@@ -3363,6 +3368,8 @@
         loadBtn.disabled = qwenState === 'loading' || qwenState === 'ready' || !qwenWebGPUOk();
       }
       if(delWrap) delWrap.style.display = ((qwenCachedFlag() || qwenState === 'ready') && qwenState !== 'loading') ? '' : 'none';
+      var offWrap = $('qwenOffWrap');
+      if(offWrap) offWrap.style.display = (qwenState === 'ready' || qwenState === 'loading') ? '' : 'none';
       var badge = $('engineBadge');
       if(badge && $('modelSelect') && $('modelSelect').value === QWEN_MODEL){
         if(qwenState === 'loading') badge.textContent = qwenCachedFlag()
@@ -3382,16 +3389,24 @@
           worker), otomatis jatuh ke mesin thread utama seperti
           sebelumnya; tidak ada kemampuan yang dikurangi.
        2) Mesin yang menyala memakan RAM/GPU terus walau menganggur.
-          Setelah 2 menit tidak dipakai, 4 detik setelah pengguna pindah
-          ke model lain, atau 1 menit setelah tab disembunyikan, mesin
+          Setelah 45 detik tidak dipakai, 4 detik setelah pengguna pindah
+          ke model lain, atau 5 detik setelah tab disembunyikan, mesin
           DIMATIKAN dari GPU dan worker ditutup — RAM/GPU bebas, HP
           ringan lagi. File model tetap tersimpan di browser, jadi
           pemakaian berikutnya menyala lagi dari cache dalam beberapa
-          detik, tanpa unduh ulang. */
+          detik, tanpa unduh ulang.
+       3) Mesin TIDAK menyala otomatis: tidak saat website dibuka dan
+          tidak saat model Farvis AI sekadar dipilih di pemilih model.
+          Mesin baru menyala pada pesan/obrolan atau perintah buat
+          aplikasi PERTAMA yang benar-benar memakai model lokal (atau
+          saat tombol "Unduh & aktifkan" di Pengaturan ditekan dengan
+          sengaja). Selama belum dipakai, HP tidak dibebani sama sekali. */
     var qwenWorker = null;
     var qwenInWorker = false;
     var qwenUnloadTimer = null;
-    var QWEN_IDLE_UNLOAD_MS = 120000;
+    var qwenOffRequested = false; /* "Matikan sekarang" ditekan saat mesin masih memuat */
+    var QWEN_IDLE_UNLOAD_MS = 45000;
+    var QWEN_HIDDEN_UNLOAD_MS = 5000;
     function qwenArmUnload(delay){
       if(qwenUnloadTimer) clearTimeout(qwenUnloadTimer);
       qwenUnloadTimer = setTimeout(function(){
@@ -3412,9 +3427,32 @@
       if(eng && typeof eng.unload === 'function'){ try { eng.unload().then(done, done); } catch(e) { done(); } }
       else done();
     }
+    /* Tombol "Matikan mesin lokal sekarang": bebaskan RAM/GPU HP saat
+       itu juga, tanpa menunggu pengatur waktu idle. Model tetap
+       tersimpan di browser — hanya mesinnya yang dimatikan; Farvis AI
+       menyala lagi otomatis pada pemakaian berikutnya. */
+    function qwenTurnOffNow(){
+      if(qwenUnloadTimer){ clearTimeout(qwenUnloadTimer); qwenUnloadTimer = null; }
+      if(qwenInflight){ try { if(qwenInflight.return) qwenInflight.return(); } catch(e) {} qwenInflight = null; }
+      if(qwenState === 'loading'){
+        /* Pemuatan tidak bisa dibatalkan di tengah jalan — tandai saja,
+           mesin langsung dimatikan begitu pemuatan selesai. */
+        qwenOffRequested = true;
+        toast('Mesin lokal dimatikan begitu pemuatan selesai — tidak dibiarkan menyala');
+        return;
+      }
+      if(!qwenEngine){
+        toast('Mesin lokal sudah mati — HP tidak sedang dibebani Farvis AI');
+        return;
+      }
+      qwenUnloadEngine();
+      toast('Mesin lokal dimatikan — RAM & GPU HP dibebaskan. Model tetap tersimpan.');
+    }
     document.addEventListener('visibilitychange', function(){
       if(!qwenEngine) return;
-      if(document.hidden) qwenArmUnload(60000);
+      /* Tab disembunyikan → mesin lokal dilepas SEGERA (5 detik), bukan
+         dibiarkan menyala di latar belakang menghabiskan RAM/GPU HP. */
+      if(document.hidden) qwenArmUnload(QWEN_HIDDEN_UNLOAD_MS);
       else qwenArmUnload(QWEN_IDLE_UNLOAD_MS);
     });
     /* Buat mesin WebLLM: utamakan jalur worker, jatuh ke thread utama
@@ -3520,9 +3558,17 @@
         storageSet(QWEN_READY_STORAGE, '1');
         qwenCacheVerified = true;
         qwenRenderStatus();
-        /* Mesin baru menyala pun langsung dipasangi pengatur waktu
-           pelepasan — kalau tidak jadi dipakai, GPU/RAM dibebaskan. */
-        qwenArmUnload(QWEN_IDLE_UNLOAD_MS);
+        if(qwenOffRequested){
+          /* Pengguna menekan "Matikan mesin lokal sekarang" selagi
+             mesin memuat — jangan biarkan mesin yang baru menyala ini
+             tetap jalan; matikan lagi saat itu juga. */
+          qwenOffRequested = false;
+          qwenUnloadEngine();
+        } else {
+          /* Mesin baru menyala pun langsung dipasangi pengatur waktu
+             pelepasan — kalau tidak jadi dipakai, GPU/RAM dibebaskan. */
+          qwenArmUnload(QWEN_IDLE_UNLOAD_MS);
+        }
         updateEngineBadge();
         return engine;
       }).catch(function(err){
@@ -3608,8 +3654,15 @@
         return code;
       });
     }
-    /* Dipanggil begitu model Farvis AI dipilih di pemilih model:
-       unduhan otomatis dimulai dan progresnya tampil di chat. */
+    /* Dipanggil begitu model Farvis AI dipilih di pemilih model.
+       MODE RINGAN: memilih model TIDAK lagi menyalakan mesin dan TIDAK
+       memulai unduhan — dulu HP langsung berat hanya karena modelnya
+       dipilih. Sekarang yang tampil hanya penjelasan singkat; mesin
+       lokal baru menyala pada pesan/obrolan atau perintah buat aplikasi
+       PERTAMA yang benar-benar memakai model ini (lewat
+       qwenChatCompletion → qwenEnsureLoaded), atau saat tombol
+       "Unduh & aktifkan Farvis AI" di Pengaturan ditekan dengan
+       sengaja. */
     function qwenOnSelected(){
       qwenVerifyCache();
       qwenRenderStatus();
@@ -3619,24 +3672,14 @@
         return;
       }
       var firstTime = !qwenCachedFlag();
-      var bub = addMsg('bot',
-        '<p><b>Farvis AI dipilih — otak lokal.</b></p>' +
+      addMsg('bot',
+        '<p><b>Farvis AI dipilih — otak lokal (mode ringan).</b></p>' +
+        '<p>Mesin lokalnya <b>belum dinyalakan</b>, supaya HP tetap ringan. Mesin baru menyala saat Bos mengirim pesan atau perintah buat aplikasi pertama kali dengan model ini' +
         (firstTime
-          ? '<p>Modelnya sekarang <b>diunduh otomatis</b> di dalam browser (±2 GB — sebaiknya pakai Wi-Fi). Setelah unduhan pertama selesai, model tersimpan di browser ini dan bisa dipakai <b>offline</b>.</p>'
-          : '<p>Modelnya sudah pernah diunduh — sekarang dimuat dari penyimpanan browser, tidak perlu unduh ulang.</p>') +
-        qwenProgressHTML());
-      qwenEnsureLoaded().then(function(){
-        if(bub && document.contains(bub)){
-          bub.innerHTML = '<p><b>Farvis AI siap!</b></p><p>Otak lokal sudah jalan di browser ini — sekarang Bos bisa ngobrol dan membuat aplikasi dengannya, termasuk saat offline. Tinggal kirim pesan seperti biasa.</p>';
-          scheduleAutoSave();
-        }
-        toast('Farvis AI siap — otak lokal aktif');
-      }).catch(function(err){
-        if(bub && document.contains(bub)){
-          bub.innerHTML = '<p><b>Pemuatan Farvis AI gagal.</b></p><p>' + escHtml((err && err.message) || String(err)) + '</p><p>Periksa koneksi internet (unduhan pertama ±2 GB), lalu pilih lagi model Farvis AI untuk mencoba ulang — atau pakai tombol di menu Pengaturan (garis tiga di kiri atas).</p>';
-          scheduleAutoSave();
-        }
-      });
+          ? ' — saat itu unduhan satu kali ±2 GB dimulai (sebaiknya pakai Wi-Fi); setelah selesai, model tersimpan di browser ini dan bisa dipakai <b>offline</b>.'
+          : ' — modelnya dimuat dari penyimpanan browser, tanpa unduh ulang dan tanpa kuota.') +
+        ' Mesin mati sendiri setelah 45 detik tidak dipakai, dan bisa dimatikan kapan saja dari menu Pengaturan.</p>' +
+        '<p>Untuk pemakaian sehari-hari yang paling ringan, <b>GPT-6.2 Sol</b> dan <b>Gemini</b> bekerja di server — bukan di HP Bos.</p>');
     }
     function qwenDeleteModel(){
       var done = function(){
@@ -4619,9 +4662,13 @@
     });
     var qwenDelBtn = $('btnQwenDelete');
     if(qwenDelBtn) qwenDelBtn.addEventListener('click', requestDeleteQwenModel);
+    var qwenOffBtn = $('btnQwenOff');
+    if(qwenOffBtn) qwenOffBtn.addEventListener('click', qwenTurnOffNow);
     $('modelSelect').addEventListener('change', function(){
       updateEngineBadge(); renderUsage(); renderKieUsage(); refreshApiAlert(); scheduleAutoSave();
-      /* Farvis AI dipilih → unduhan otomatis langsung dimulai. */
+      /* Farvis AI dipilih → mesin TIDAK dinyalakan dulu (mode ringan);
+         qwenOnSelected hanya menjelaskan — mesin menyala pada
+         pemakaian pertama yang sebenarnya. */
       if(this.value === QWEN_MODEL){
         if(qwenEngine) qwenArmUnload(QWEN_IDLE_UNLOAD_MS);
         qwenOnSelected();
@@ -4880,23 +4927,32 @@
     var restoredSave = restoreAutoSave();
     if(getApiKey().length > 10 && $('modelSelect').value === 'local') $('modelSelect').value = 'gemini-3.5-flash-lite';
     if(getKieKey().length > 10 && $('modelSelect').value === 'local') $('modelSelect').value = KIE_MODEL;
+    /* Mode ringan bawaan: kalau model tersimpan adalah Farvis AI lokal
+       TETAPI ada kunci cloud tersimpan, website dibuka dengan mesin
+       cloud — GPT-6.2 Sol bila kuncinya ada, kalau tidak Gemini
+       Flash-Lite — supaya HP tidak dibebani mesin lokal hanya karena
+       website dibuka. Farvis AI tetap bisa dipilih kapan saja dari
+       pemilih model; mesin lokalnya menyala saat benar-benar dipakai. */
+    if($('modelSelect').value === QWEN_MODEL){
+      if(getKieKey().length > 10) $('modelSelect').value = KIE_MODEL;
+      else if(getApiKey().length > 10) $('modelSelect').value = 'gemini-3.5-flash-lite';
+    }
     autoSaveReady = true;
     updateEngineBadge();
     renderUsage();
     renderKieUsage();
     refreshApiAlert();
     qwenRenderStatus();
-    /* Model tersimpan = Qwen: cocokkan dulu status "sudah terunduh" ke
+    /* Model tersimpan = Qwen: cocokkan status "sudah terunduh" ke
        cache ASLI browser (bukan cuma penanda), supaya situs selalu ingat
-       model yang sudah terunduh walau penandanya sempat hilang. Cache
-       terkonfirmasi ada → muat dari yang tersimpan itu, langsung siap &
-       bisa offline, TANPA unduh ulang. Cache tidak ada → jangan unduh
-       2 GB hanya karena halaman dibuka; unduhan otomatis mulai saat
-       model dipilih atau dipakai. */
+       model yang sudah terunduh walau penandanya sempat hilang — TAPI
+       mesinnya JANGAN dinyalakan hanya karena website dibuka (itu yang
+       membuat HP langsung lag: model 3B dimuat ke WebGPU setiap kali
+       halaman dibuka). Mesin menyala nanti, pada pesan atau perintah
+       buat aplikasi pertama yang benar-benar memakai Farvis AI, dan
+       saat itu dimuat dari yang tersimpan — tanpa unduh ulang. */
     if($('modelSelect').value === QWEN_MODEL && qwenWebGPUOk()){
-      qwenVerifyCache().then(function(has){
-        if(has) qwenEnsureLoaded().catch(function(){});
-      });
+      qwenVerifyCache();
     }
     syncSoundLabels();
     renderProjects();
