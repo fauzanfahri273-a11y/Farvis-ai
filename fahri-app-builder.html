@@ -627,12 +627,12 @@
       .qwen-box .qdl-meta{ margin-top:6px; font-weight:600; }
       /* Menu hapus model Farvis AI: blok tersendiri di bawah tombol muat,
          tombol merah selebar kartu supaya gampang ditemukan. */
-      .qwen-delete{ margin-top:12px; border-top:1px dashed rgba(255,93,93,.35); padding-top:11px; }
+      .qwen-delete{ margin-top:9px; border-top:1px dashed rgba(255,93,93,.35); padding-top:9px; }
       .qwen-del-btn{ display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:44px; padding:10px 14px; border-radius:12px; border:1px solid rgba(255,93,93,.65); background:rgba(255,93,93,.10); color:#ff8a8a; font-size:13.5px; font-weight:700; cursor:pointer; }
       .qwen-del-btn svg{ width:17px; height:17px; flex:none; }
       .qwen-del-btn:hover{ background:rgba(255,93,93,.18); }
-      .qwen-del-hint{ margin:7px 2px 0; font-size:12px; line-height:1.5; color:var(--ink3); }
-      .qwen-light-note{ margin:10px 2px 0; font-size:12px; line-height:1.55; color:var(--ink2); border:1px dashed var(--line); border-radius:10px; padding:8px 10px; background:var(--surface2); }
+      .qwen-del-hint{ margin:5px 2px 0; font-size:12px; line-height:1.45; color:var(--ink3); }
+      .qwen-light-note{ margin:8px 2px 0; font-size:12px; line-height:1.45; color:var(--ink2); border:1px dashed var(--line); border-radius:10px; padding:7px 9px; background:var(--surface2); }
       .chips{ display:flex; gap:8px; flex-wrap:wrap; margin:14px 2px 0; }
       .chip{ border:1px solid var(--line); background:var(--surface); border-radius:999px; padding:8px 14px; font-size:14px; color:var(--ink2); min-height:38px; }
       .chip:hover{ border-color:var(--blue); color:var(--blue); }
@@ -943,7 +943,7 @@
                   <span class="acc-title">Otak Lokal — Farvis AI</span>
                   <span class="acc-short" id="qwenShortStatus">Belum diunduh</span>
                 </div>
-                <div class="api-status" id="qwenStatus">Model AI lokal ±2 GB yang jalan di browser ini. Diunduh otomatis sekali saat pertama dipakai, lalu bisa dipakai offline.</div>
+                <div class="api-status" id="qwenStatus">Model lokal ±2 GB — diunduh sekali, lalu bisa dipakai offline.</div>
                 <div class="qdl-bar" id="qwenBar" style="display:none"><div class="qdl-fill" id="qwenBarFill"></div></div>
                 <div class="qdl-meta" id="qwenMeta" style="display:none"></div>
                 <div class="api-btn-row">
@@ -952,13 +952,13 @@
                 <div class="api-btn-row" id="qwenOffWrap" style="display:none">
                   <button class="row-btn" id="btnQwenOff" type="button">Matikan mesin lokal sekarang</button>
                 </div>
-                <p class="qwen-light-note"><b>Mode ringan:</b> GPT-6.2 Sol dan Gemini bekerja di server, jadi HP tetap ringan — pakai keduanya untuk sehari-hari. Farvis AI (lokal) bekerja di GPU HP sendiri dan memang berat: mesinnya sekarang hanya menyala saat benar-benar dipakai, tidak menyala otomatis saat website dibuka atau modelnya sekadar dipilih, dan mati sendiri setelah 45 detik tidak dipakai. Kalau HP terasa berat, tekan &quot;Matikan mesin lokal sekarang&quot; — RAM &amp; GPU langsung bebas, modelnya tetap tersimpan.</p>
+                <p class="qwen-light-note"><b>Mode ringan:</b> mesin lokal hanya menyala saat dipakai, mati sendiri setelah 45 detik. Untuk sehari-hari, GPT-6.2 Sol &amp; Gemini lebih ringan — bekerja di server.</p>
                 <div class="qwen-delete" id="qwenDeleteWrap" style="display:none">
                   <button class="qwen-del-btn" id="btnQwenDelete" type="button">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
                     <span>Hapus model Farvis AI dari browser</span>
                   </button>
-                  <p class="qwen-del-hint">Menghapus model membebaskan ruang ±2 GB di browser ini dan statusnya kembali ke &quot;Belum diunduh&quot;. Model bisa diunduh lagi kapan saja lewat tombol di atas.</p>
+                  <p class="qwen-del-hint">Membebaskan ±2 GB. Bisa diunduh lagi kapan saja.</p>
                 </div>
               </div>
               <p class="usage-note">Kunci tersimpan di browser ini, hanya dikirim ke penyedia model yang sedang aktif saat membuat aplikasi. Model otomatis pindah begitu kunci ditempel.</p>
@@ -1994,7 +1994,7 @@
       pendingDeleteId = null;
       pendingModelDelete = true;
       $('confirmTitle').textContent = 'Hapus model Farvis AI?';
-      $('confirmText').textContent = 'Model Farvis AI (±2 GB) akan dihapus dari penyimpanan browser ini dan statusnya kembali ke "Belum diunduh" — ruang browser jadi lebih lega. Model bisa diunduh lagi kapan saja bila Bos memilihnya lagi.';
+      $('confirmText').textContent = 'Model Farvis AI (±2 GB) akan dihapus dari browser ini. Bisa diunduh lagi kapan saja.';
       $('confirmModal').style.display = 'flex';
     }
     function closeConfirm(){ pendingDeleteId = null; pendingModelDelete = false; $('confirmModal').style.display = 'none'; }
@@ -3349,12 +3349,12 @@
         : (qwenState === 'error' ? 'Gagal dimuat'
         : (qwenCachedFlag() ? 'Terunduh' : (qwenWebGPUOk() ? 'Belum diunduh' : 'WebGPU tidak ada'))));
       if(st){
-        if(qwenState === 'ready') st.textContent = 'Farvis AI sudah terunduh dan jalan di browser ini — bisa dipakai offline, tanpa kunci API.';
-        else if(qwenState === 'loading') st.textContent = (qwenCachedFlag() ? 'Memuat model dari penyimpanan browser…' : 'Mengunduh model…') + (sizeTxt ? ' (' + sizeTxt + ')' : '') + ' Jangan tutup halaman selama proses berjalan.';
-        else if(qwenState === 'error') st.textContent = 'Pemuatan terakhir gagal. Periksa koneksi internet, lalu coba lagi — bagian yang sudah terunduh biasanya dilanjutkan dari cache browser.';
-        else if(!qwenWebGPUOk()) st.textContent = 'Browser ini tidak mendukung WebGPU, jadi Farvis AI belum bisa jalan di sini. Coba Chrome/Edge versi terbaru.';
-        else if(qwenCachedFlag()) st.textContent = 'Model sudah terunduh di browser ini. Mesinnya mati otomatis setelah 45 detik tidak dipakai supaya HP tetap ringan — mesin menyala lagi otomatis begitu Farvis AI dipakai, tanpa unduh ulang.';
-        else st.textContent = 'Model AI lokal ±2 GB yang jalan di browser ini. Diunduh otomatis sekali saat pertama dipilih, lalu bisa dipakai offline.';
+        if(qwenState === 'ready') st.textContent = 'Aktif — bisa offline, tanpa kunci API.';
+        else if(qwenState === 'loading') st.textContent = (qwenCachedFlag() ? 'Memuat dari penyimpanan…' : 'Mengunduh model…') + (sizeTxt ? ' (' + sizeTxt + ')' : '') + ' Jangan tutup halaman.';
+        else if(qwenState === 'error') st.textContent = 'Gagal dimuat. Periksa internet, lalu coba lagi.';
+        else if(!qwenWebGPUOk()) st.textContent = 'WebGPU tidak didukung browser ini. Coba Chrome/Edge terbaru.';
+        else if(qwenCachedFlag()) st.textContent = 'Sudah terunduh. Mesin menyala otomatis saat dipakai, tanpa unduh ulang.';
+        else st.textContent = 'Model lokal ±2 GB — diunduh sekali, lalu bisa dipakai offline.';
         st.className = 'api-status' + (qwenState === 'ready' ? ' ok' : '');
       }
       var showBar = qwenState === 'loading';
