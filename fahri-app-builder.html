@@ -3315,18 +3315,27 @@
       var pct = qwenState === 'ready' ? 100 : Math.max(0, Math.min(100, qwenProgress.pct || 0));
       var sizeTxt = qwenProgress.totalMB > 0 ? qwenFmtMB(qwenProgress.fetchedMB) + ' dari ' + qwenFmtMB(qwenProgress.totalMB) : '';
       var lives = document.querySelectorAll('.qdl-live');
-      for(var i = 0; i < lives.length; i++){
-        var f = lives[i].querySelector('.qdl-fill'); if(f) f.style.width = pct + '%';
-        var p = lives[i].querySelector('.qdl-pct'); if(p) p.textContent = pct + '%';
-        var t = lives[i].querySelector('.qdl-text'); if(t) t.textContent = sizeTxt || (qwenProgress.text || '');
-        var ti = lives[i].querySelector('.qdl-title');
-        if(ti) ti.textContent = qwenState === 'ready'
-          ? 'Farvis AI siap dipakai'
-          : (qwenCachedFlag() ? 'Memuat Farvis AI dari browser…' : 'Mengunduh otak lokal Farvis AI…');
-        var nt = lives[i].querySelector('.qdl-note');
-        if(nt && qwenState !== 'ready') nt.textContent = qwenCachedFlag()
-          ? 'Model SUDAH terunduh dan tersimpan di browser ini — ini hanya memuat ulang dari penyimpanan, tanpa unduh ulang dan tanpa memakai kuota. Biasanya siap dalam beberapa detik.'
-          : 'Unduhan total ±2 GB — sebaiknya pakai Wi-Fi dan jangan tutup halaman selama unduhan berjalan. Setelah selesai, model tersimpan di browser ini dan bisa dipakai offline.';
+      /* Pemuatan selesai (mesin siap / progres 100%): gelembung progres
+         di chat DIHAPUS otomatis saat itu juga — jangan dibiarkan tampil
+         sebagai kartu "Farvis AI siap dipakai" berisi bar 100% dan teks
+         penjelas yang memenuhi chat. Status siap tetap terlihat di badge
+         mesin di atas dan di kartu Farvis AI pada menu Pengaturan. */
+      if(qwenState === 'ready' || pct >= 100){
+        for(var i = lives.length - 1; i >= 0; i--){
+          if(lives[i].parentNode) lives[i].parentNode.removeChild(lives[i]);
+        }
+      } else {
+        for(var i = 0; i < lives.length; i++){
+          var f = lives[i].querySelector('.qdl-fill'); if(f) f.style.width = pct + '%';
+          var p = lives[i].querySelector('.qdl-pct'); if(p) p.textContent = pct + '%';
+          var t = lives[i].querySelector('.qdl-text'); if(t) t.textContent = sizeTxt || (qwenProgress.text || '');
+          var ti = lives[i].querySelector('.qdl-title');
+          if(ti) ti.textContent = qwenCachedFlag() ? 'Memuat Farvis AI dari browser…' : 'Mengunduh otak lokal Farvis AI…';
+          var nt = lives[i].querySelector('.qdl-note');
+          if(nt) nt.textContent = qwenCachedFlag()
+            ? 'Model SUDAH terunduh dan tersimpan di browser ini — ini hanya memuat ulang dari penyimpanan, tanpa unduh ulang dan tanpa memakai kuota. Biasanya siap dalam beberapa detik.'
+            : 'Unduhan total ±2 GB — sebaiknya pakai Wi-Fi dan jangan tutup halaman selama unduhan berjalan. Setelah selesai, model tersimpan di browser ini dan bisa dipakai offline.';
+        }
       }
       var st = $('qwenStatus'), bar = $('qwenBar'), fill = $('qwenBarFill'), meta = $('qwenMeta'), short = $('qwenShortStatus');
       var loadBtn = $('btnQwenLoad'), delWrap = $('qwenDeleteWrap');
