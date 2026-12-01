@@ -1271,20 +1271,30 @@
       .quota-line.out{ color:#fbbf24; font-weight:700; }
       /* ---------- Bingkai avatar profil (per peran) ----------
          Ungu = khusus developer; emas = Premium (Pro); gratis = tanpa
-         bingkai. Kelas fr-* ditempel ke elemen avatar mana pun (tombol
-         header, gelembung pesan pengguna, foto besar modal Profil). */
-      .fr-ungu-neon{ box-shadow:0 0 0 2px #a855f7, 0 0 14px 3px rgba(168,85,247,.8); }
-      .fr-ungu-galaxy{ box-shadow:0 0 0 2px #7c3aed, 0 0 0 4px #ec4899, 0 0 18px 5px rgba(139,92,246,.55); }
-      .fr-ungu-petir{ box-shadow:0 0 0 1.5px #f5d0fe, 0 0 0 3.5px #9333ea, 0 0 22px 7px rgba(192,38,211,.65); }
-      .fr-emas-klasik{ box-shadow:0 0 0 2px #d4af37, 0 0 10px 2px rgba(212,175,55,.55); }
-      .fr-emas-royal{ box-shadow:0 0 0 2px #ffd700, 0 0 0 4.5px #92400e, 0 0 16px 4px rgba(245,197,66,.5); }
-      .fr-emas-bintang{ box-shadow:0 0 0 2px #fde68a, 0 0 24px 8px rgba(251,191,36,.7), inset 0 0 5px rgba(255,255,255,.55); }
+         bingkai. Bingkai BUKAN cincin glow polos: ornamennya digambar
+         sebagai SVG inline (dibuat frameSVG() di JS) — kristal permata
+         berfaset di puncak, daun/sayap melengkung di sisi, aksen logam,
+         permata berlian di bawah, serpihan kristal melayang — lalu
+         dilapiskan lewat span.frame-svg ke elemen avatar mana pun
+         (tombol header, gelembung pesan pengguna, foto besar modal
+         Profil, pratinjau pemilih bingkai). Kelas fr-* menandai varian
+         aktif (untuk warna glow), kelas .framed membuka overflow agar
+         ornamen yang menjorok keluar lingkaran tidak terpotong. */
+      .framed{ position:relative; }
+      .msg .who.framed, .profile-preview.framed{ overflow:visible; }
+      .framed > img{ border-radius:50%; }
+      .frame-svg{ position:absolute; left:50%; top:50%; width:184%; height:184%; transform:translate(-50%,-50%); pointer-events:none; z-index:2; }
+      .frame-svg svg{ width:100%; height:100%; display:block; overflow:visible; }
+      .fr-ungu-kristal .frame-svg svg, .fr-ungu-ornamen .frame-svg svg, .fr-ungu-mahkota .frame-svg svg{ filter:drop-shadow(0 0 4px rgba(168,85,247,.75)); }
+      .fr-emas-kristal .frame-svg svg, .fr-emas-royal .frame-svg svg, .fr-emas-mahkota .frame-svg svg{ filter:drop-shadow(0 0 4px rgba(245,197,66,.7)); }
+      .avatar::after{ z-index:3; }
       /* ---------- Pemilih bingkai di modal Profil ---------- */
       .frame-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(76px,1fr)); gap:9px; margin-bottom:4px; }
-      .frame-opt{ position:relative; display:flex; flex-direction:column; align-items:center; gap:6px; padding:11px 4px 8px; border-radius:12px; border:1px solid var(--line); background:rgba(13,22,44,.6); color:var(--ink); font:inherit; cursor:pointer; }
+      .frame-opt{ position:relative; display:flex; flex-direction:column; align-items:center; gap:13px; padding:16px 4px 10px; border-radius:12px; border:1px solid var(--line); background:rgba(13,22,44,.6); color:var(--ink); font:inherit; cursor:pointer; }
       .frame-opt.sel{ border-color:var(--blue); box-shadow:0 0 0 1px var(--blue); }
       .frame-opt.locked{ opacity:.55; cursor:not-allowed; }
-      .frame-prev{ width:40px; height:40px; border-radius:50%; background:linear-gradient(135deg,#334155,#1e293b); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:16px; color:#fff; flex:none; }
+      .frame-prev{ position:relative; width:46px; height:46px; border-radius:50%; background:linear-gradient(135deg,#334155,#1e293b); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:16px; color:#fff; flex:none; }
+      .frame-opt .frame-svg{ width:166%; height:166%; }
       .frame-name{ font-size:11px; font-weight:600; text-align:center; line-height:1.25; }
       .frame-lock{ position:absolute; top:5px; right:5px; width:15px; height:15px; color:#fbbf24; }
       .frame-lock svg{ width:100%; height:100%; display:block; }
@@ -1676,23 +1686,128 @@
       applyProfile();
     }
     /* ---------- Bingkai avatar (per peran) ----------
-       Developer: bingkai UNGU menyala (khusus developer — peran lain
-       tidak bisa memilihnya); bawaan "Ungu Neon".
-       Premium (Pro): bingkai EMAS menyala; begitu Pro aktif, "Emas
-       Klasik" otomatis terpasang (bisa diganti di modal Profil).
+       Developer: bingkai ornamen UNGU (khusus developer — peran lain
+       tidak bisa memilihnya); bawaan "Ungu Kristal".
+       Premium (Pro): bingkai ornamen EMAS, gaya yang sama; begitu Pro
+       aktif, "Emas Kristal" otomatis terpasang (bisa diganti di modal
+       Profil).
        Gratis: tanpa bingkai. Pilihan tersimpan di browser bersama
        profil; bingkai yang terkunci untuk peran pengguna tidak tampil
-       walau tersimpan (mis. Pro dinonaktifkan → emas sembunyi lagi). */
+       walau tersimpan (mis. Pro dinonaktifkan → emas sembunyi lagi).
+       Ornamennya digambar sebagai SVG inline oleh frameSVG() —
+       kristal berfaset di puncak, daun/sayap di sisi, permata berlian
+       di bawah, serpihan kristal melayang — bukan gambar luar, jadi
+       tetap tajam di segala ukuran. */
     var FRAMES = [
       { id: '', name: 'Tanpa bingkai', group: 'none' },
-      { id: 'emas-klasik', name: 'Emas Klasik', group: 'pro' },
+      { id: 'emas-kristal', name: 'Emas Kristal', group: 'pro' },
       { id: 'emas-royal', name: 'Emas Royal', group: 'pro' },
-      { id: 'emas-bintang', name: 'Emas Bintang', group: 'pro' },
-      { id: 'ungu-neon', name: 'Ungu Neon', group: 'dev' },
-      { id: 'ungu-galaxy', name: 'Ungu Galaxy', group: 'dev' },
-      { id: 'ungu-petir', name: 'Ungu Petir', group: 'dev' }
+      { id: 'emas-mahkota', name: 'Emas Mahkota', group: 'pro' },
+      { id: 'ungu-kristal', name: 'Ungu Kristal', group: 'dev' },
+      { id: 'ungu-ornamen', name: 'Ungu Ornamen', group: 'dev' },
+      { id: 'ungu-mahkota', name: 'Ungu Mahkota', group: 'dev' }
     ];
-    var FRAME_CLASSES = ['fr-ungu-neon', 'fr-ungu-galaxy', 'fr-ungu-petir', 'fr-emas-klasik', 'fr-emas-royal', 'fr-emas-bintang'];
+    var FRAME_CLASSES = ['fr-ungu-kristal', 'fr-ungu-ornamen', 'fr-ungu-mahkota', 'fr-emas-kristal', 'fr-emas-royal', 'fr-emas-mahkota'];
+    /* Palet ornamen: ungu untuk developer, emas untuk Premium; warna
+       aksennya bertukar (bingkai ungu beraksen emas, bingkai emas
+       beraksen ungu) seperti contoh bingkai ornamen dua logam. */
+    var FRAME_PALETTES = {
+      ungu: { main:'#a855f7', deep:'#7c3aed', dark:'#4c1d95', light:'#d8b4fe', pale:'#f5d0fe', accent:'#f5c542', accentDeep:'#b8860b' },
+      emas: { main:'#f5c542', deep:'#d97706', dark:'#92400e', light:'#fde68a', pale:'#fef3c7', accent:'#a855f7', accentDeep:'#7c3aed' }
+    };
+    /* Permata berfaset (potongan berlian: meja atas + paviliun runcing),
+       pusat di (x,y), s = skala (±13 satuan lebar). */
+    function frGem(x, y, s, fill, fillTop){
+      return '<g transform="translate(' + x + ' ' + y + ') scale(' + s + ')">'
+        + '<polygon points="-9,-6 9,-6 13,1 0,15 -13,1" fill="' + fill + '" stroke="rgba(0,0,0,.28)" stroke-width="1"/>'
+        + '<polygon points="-9,-6 9,-6 4,1 -4,1" fill="' + fillTop + '"/>'
+        + '<path d="M-13 1 H13 M-4 1 L0 15 M4 1 L0 15 M-9 -6 L-4 1 M9 -6 L4 1" stroke="rgba(255,255,255,.6)" stroke-width=".9" fill="none"/>'
+        + '</g>';
+    }
+    /* Daun/kelopak runcing melengkung: pangkal di (x,y), arah ang
+       derajat, panjang len satuan. */
+    function frLeaf(x, y, ang, len, fill, stroke){
+      return '<g transform="translate(' + x + ' ' + y + ') rotate(' + ang + ')">'
+        + '<path d="M0 0 C ' + (len * 0.35).toFixed(1) + ' ' + (-len * 0.34).toFixed(1) + ', ' + (len * 0.8).toFixed(1) + ' ' + (-len * 0.30).toFixed(1) + ', ' + len + ' 0 C ' + (len * 0.8).toFixed(1) + ' ' + (len * 0.16).toFixed(1) + ', ' + (len * 0.35).toFixed(1) + ' ' + (len * 0.14).toFixed(1) + ', 0 0 Z" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1"/>'
+        + '<path d="M2 0 C ' + (len * 0.4).toFixed(1) + ' ' + (-len * 0.10).toFixed(1) + ', ' + (len * 0.7).toFixed(1) + ' ' + (-len * 0.08).toFixed(1) + ', ' + (len - 2) + ' 0" stroke="rgba(255,255,255,.5)" stroke-width=".8" fill="none"/>'
+        + '</g>';
+    }
+    /* Percikan bintang empat sisi (serpihan kristal melayang). */
+    function frSpark(x, y, s, fill){
+      return '<path transform="translate(' + x + ' ' + y + ') scale(' + s + ')" d="M0 -7 C 1 -2, 2 -1, 7 0 C 2 1, 1 2, 0 7 C -1 2, -2 1, -7 0 C -2 -1, -1 -2, 0 -7 Z" fill="' + fill + '"/>';
+    }
+    /* Varian KRISTAL: permata besar berfaset di puncak berdudukan
+       logam aksen, daun/sayap berlapis menyapu kedua sisi, permata
+       berlian di bawah, serpihan kristal melayang di sisi bawah. */
+    function frKristal(p){
+      var side = frLeaf(52, 21, -118, 17, p.light, p.deep)
+        + frLeaf(86, 33, -40, 27, p.light, p.deep)
+        + frLeaf(93, 51, -8, 29, p.main, p.dark)
+        + frLeaf(92, 71, 27, 29, p.light, p.deep)
+        + frLeaf(84, 87, 57, 27, p.main, p.dark)
+        + frLeaf(72, 97, 84, 23, p.pale, p.deep);
+      var s = '<g>' + side + '</g><g transform="translate(120 0) scale(-1 1)">' + side + '</g>';
+      s += '<circle cx="60" cy="60" r="37.6" fill="none" stroke="' + p.accent + '" stroke-width="1.2"/>';
+      s += '<circle cx="60" cy="60" r="35" fill="none" stroke="' + p.deep + '" stroke-width="5.5"/>';
+      s += '<circle cx="60" cy="60" r="31.8" fill="none" stroke="' + p.accent + '" stroke-width="1.2"/>';
+      s += '<polygon points="49,17 71,17 64,5 56,5" fill="' + p.accent + '" stroke="' + p.accentDeep + '" stroke-width="1"/>';
+      s += frGem(60, 13, 0.95, p.main, p.pale);
+      s += frGem(60, 103, 0.8, p.main, p.light);
+      s += frSpark(15, 87, 0.85, p.light) + frSpark(105, 87, 0.85, p.light);
+      s += frSpark(25, 103, 0.55, p.accent) + frSpark(95, 103, 0.55, p.accent);
+      return s;
+    }
+    /* Varian ORNAMEN: cincin tipis ganda dengan lidah pusaran
+       melingkar di sekelilingnya dan titik-titik percikan. */
+    function frOrnamen(p){
+      var s = '', k, a;
+      for(k = 0; k < 12; k++){
+        a = k * 30;
+        s += '<g transform="rotate(' + a + ' 60 60)"><path d="M60 22 C 67 18, 69 11, 65 5 C 61 12, 58.5 16, 60 22 Z" fill="' + (k % 2 ? p.light : p.main) + '" stroke="' + p.deep + '" stroke-width=".7"/></g>';
+      }
+      s += '<circle cx="60" cy="60" r="38.2" fill="none" stroke="' + p.light + '" stroke-width="1" opacity=".85"/>';
+      s += '<circle cx="60" cy="60" r="35" fill="none" stroke="' + p.main + '" stroke-width="2.6"/>';
+      for(k = 0; k < 12; k++){
+        a = (k * 30 + 15) * Math.PI / 180;
+        s += '<circle cx="' + (60 + 47 * Math.cos(a)).toFixed(1) + '" cy="' + (60 + 47 * Math.sin(a)).toFixed(1) + '" r="1.7" fill="' + p.accent + '"/>';
+      }
+      s += frSpark(95, 25, 0.6, p.pale) + frSpark(25, 25, 0.6, p.pale) + frSpark(95, 95, 0.6, p.pale) + frSpark(25, 95, 0.6, p.pale);
+      s += frGem(60, 8, 0.55, p.main, p.pale);
+      return s;
+    }
+    /* Varian MAHKOTA: cincin tegas beraksen logam, mahkota di atas,
+       permata oval di sisi, sayap aksen di bawah, permata besar di
+       bawah dengan pita menggantung. */
+    function frMahkota(p){
+      var wing = frLeaf(37, 79, 192, 23, p.accent, p.accentDeep)
+        + frLeaf(33, 89, 216, 25, p.accent, p.accentDeep)
+        + frLeaf(38, 98, 240, 23, p.accent, p.accentDeep);
+      var s = '<g>' + wing + '</g><g transform="translate(120 0) scale(-1 1)">' + wing + '</g>';
+      s += '<polygon points="47,103 55,107 53,119 49,112 45,118" fill="' + p.deep + '" stroke="' + p.dark + '" stroke-width=".8"/>';
+      s += '<polygon points="73,103 65,107 67,119 71,112 75,118" fill="' + p.deep + '" stroke="' + p.dark + '" stroke-width=".8"/>';
+      s += '<circle cx="60" cy="60" r="38.6" fill="none" stroke="' + p.accent + '" stroke-width="1.4"/>';
+      s += '<circle cx="60" cy="60" r="35" fill="none" stroke="' + p.main + '" stroke-width="6.5"/>';
+      s += '<circle cx="60" cy="60" r="31.4" fill="none" stroke="' + p.accent + '" stroke-width="1.4"/>';
+      s += '<ellipse cx="25" cy="47" rx="4" ry="5.5" fill="' + p.main + '" stroke="' + p.dark + '" stroke-width="1"/>';
+      s += '<ellipse cx="95" cy="47" rx="4" ry="5.5" fill="' + p.main + '" stroke="' + p.dark + '" stroke-width="1"/>';
+      s += '<circle cx="23.8" cy="44.8" r="1.3" fill="rgba(255,255,255,.75)"/>';
+      s += '<circle cx="93.8" cy="44.8" r="1.3" fill="rgba(255,255,255,.75)"/>';
+      s += '<path d="M43 24 L47 9 L55 17 L60 7 L65 17 L73 9 L77 24 C 70 20.5, 50 20.5, 43 24 Z" fill="' + p.accent + '" stroke="' + p.accentDeep + '" stroke-width="1"/>';
+      s += '<circle cx="47" cy="8" r="2.2" fill="' + p.main + '" stroke="' + p.dark + '" stroke-width=".7"/>';
+      s += '<circle cx="60" cy="6" r="2.4" fill="' + p.main + '" stroke="' + p.dark + '" stroke-width=".7"/>';
+      s += '<circle cx="73" cy="8" r="2.2" fill="' + p.main + '" stroke="' + p.dark + '" stroke-width=".7"/>';
+      s += frGem(60, 19, 0.45, p.main, p.pale);
+      s += frGem(60, 101, 1.05, p.main, p.pale);
+      return s;
+    }
+    /* SVG ornamen lengkap untuk satu id bingkai (viewBox 120: lingkaran
+       foto avatar menempati r=35 di tengah, ornamen menjorok keluar). */
+    function frameSVG(id){
+      var p = id.indexOf('emas') === 0 ? FRAME_PALETTES.emas : FRAME_PALETTES.ungu;
+      var kind = id.split('-')[1];
+      var inner = kind === 'kristal' ? frKristal(p) : ((kind === 'ornamen' || kind === 'royal') ? frOrnamen(p) : frMahkota(p));
+      return '<svg viewBox="0 0 120 120" aria-hidden="true" focusable="false">' + inner + '</svg>';
+    }
     function frameById(id){
       for(var i = 0; i < FRAMES.length; i++) if(FRAMES[i].id === id) return FRAMES[i];
       return null;
@@ -1705,23 +1820,34 @@
     function effectiveFrame(){
       var f = profile.frame;
       if(isDeveloper()){
-        if(f === null || f === undefined) return 'ungu-neon';
+        if(f === null || f === undefined) return 'ungu-kristal';
         if(f === '') return '';
-        return frameById(f) ? f : 'ungu-neon';
+        return frameById(f) ? f : 'ungu-kristal';
       }
       if(isProUser()){
-        if(f === null || f === undefined) return 'emas-klasik';
+        if(f === null || f === undefined) return 'emas-kristal';
         if(f === '') return '';
         var d = frameById(f);
-        return (d && d.group === 'pro') ? f : 'emas-klasik';
+        return (d && d.group === 'pro') ? f : 'emas-kristal';
       }
       return '';
     }
     function applyFrameTo(el){
       if(!el || !el.classList) return;
       for(var i = 0; i < FRAME_CLASSES.length; i++) el.classList.remove(FRAME_CLASSES[i]);
+      el.classList.remove('framed');
+      var old = el.querySelector('.frame-svg');
+      if(old) old.remove();
       var fr = effectiveFrame();
-      if(fr) el.classList.add('fr-' + fr);
+      if(fr){
+        el.classList.add('framed');
+        el.classList.add('fr-' + fr);
+        var sp = document.createElement('span');
+        sp.className = 'frame-svg';
+        sp.setAttribute('aria-hidden', 'true');
+        sp.innerHTML = frameSVG(fr);
+        el.appendChild(sp);
+      }
     }
     function setFrame(id){
       profile.frame = id;
@@ -1743,8 +1869,16 @@
         b.type = 'button';
         b.className = 'frame-opt' + (f.id === cur ? ' sel' : '') + (un ? '' : ' locked');
         var prev = document.createElement('span');
-        prev.className = 'frame-prev' + (f.id ? ' fr-' + f.id : '');
+        prev.className = 'frame-prev' + (f.id ? ' framed fr-' + f.id : '');
         prev.textContent = profileInitial();
+        if(f.id){
+          /* Pratinjau menampilkan desain ornamennya, bukan cincin polos. */
+          var psp = document.createElement('span');
+          psp.className = 'frame-svg';
+          psp.setAttribute('aria-hidden', 'true');
+          psp.innerHTML = frameSVG(f.id);
+          prev.appendChild(psp);
+        }
         b.appendChild(prev);
         var nm = document.createElement('span');
         nm.className = 'frame-name';
