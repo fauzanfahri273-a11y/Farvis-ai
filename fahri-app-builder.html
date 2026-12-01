@@ -267,28 +267,6 @@
         opacity:0;
       }
       .intro.go .intro-hint{ animation:introFade 1s ease-out 1.2s both; }
-      /* ---------- Ajakan login Google di intro (opsional, bisa dilewati) ----------
-         Zona ini SENGAJA selalu terlihat (opacity 1, hanya bergeser naik
-         saat animasi intro jalan): tombol di dalamnya adalah kontrol yang
-         harus bisa diketuk sejak intro tampil, tidak boleh menunggu
-         animasi selesai. */
-      .intro-login-zone{
-        position:relative; margin-top:20px; padding:0 16px;
-        display:flex; flex-direction:column; align-items:center; gap:9px;
-      }
-      .intro.go .intro-login-zone{ animation:introZoneIn 1s ease-out 1.25s both; }
-      @keyframes introZoneIn{ 0%{ transform:translateY(14px); } 100%{ transform:translateY(0); } }
-      .intro-login-btn{
-        display:inline-flex; align-items:center; gap:9px; min-height:40px; padding:8px 18px;
-        border-radius:999px; border:1px solid rgba(255,255,255,.35); background:#fff; color:#1f2430;
-        font-size:13.5px; font-weight:600; cursor:pointer; box-shadow:0 6px 22px rgba(0,0,0,.35);
-      }
-      .intro-login-btn svg{ width:17px; height:17px; flex:none; }
-      .intro-login-btn:hover{ background:#eef2f7; }
-      .intro-login-note{ font-size:11.5px; color:rgba(169,189,224,.85); text-align:center; line-height:1.5; max-width:300px; }
-      @media (prefers-reduced-motion: reduce){
-        .intro.go .intro-login-zone{ animation:none; }
-      }
       @keyframes introGlow{ 0%{ transform:translate(-50%,-50%) scale(.35); opacity:0; } 45%{ opacity:1; } 100%{ transform:translate(-50%,-50%) scale(1); opacity:.9; } }
       @keyframes introPop{ 0%{ transform:scale(.6); opacity:0; } 100%{ transform:scale(1); opacity:1; } }
       @keyframes introFade{ 0%{ opacity:0; transform:translateY(14px); } 100%{ opacity:1; transform:translateY(0); } }
@@ -308,11 +286,6 @@
       <div class="intro-name">FARVIS AI</div>
       <div class="intro-sub">SMART AI ASSISTANT</div>
       <div class="intro-dev">Fachri Fauzan</div>
-      <div class="intro-login-zone" id="introLoginZone">
-        <div class="gis-slot" id="gisBtnIntro"></div>
-        <button class="intro-login-btn" id="btnIntroLogin" type="button" style="display:none"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.9-.1-1.5-.3-2.2H12v4.3h6.5c-.1 1.1-.8 2.7-2.4 3.8l3.7 2.9c2.3-2.1 3.7-5.2 3.7-9z"/><path fill="#34A853" d="M12 24c3.2 0 5.9-1.1 7.9-2.9l-3.7-2.9c-1 .7-2.4 1.2-4.2 1.2-3.2 0-5.9-2.1-6.8-5l-3.9 3C3.3 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.2 14.4c-.2-.7-.4-1.5-.4-2.4s.1-1.7.4-2.4l-3.9-3C.5 8.2 0 10 0 12s.5 3.8 1.3 5.4l3.9-3z"/><path fill="#EA4335" d="M12 4.7c1.8 0 3 .8 3.7 1.4l3.3-3.2C17.9 1.1 15.2 0 12 0 7.3 0 3.3 2.7 1.3 6.6l3.9 3c.9-2.8 3.6-4.9 6.8-4.9z"/></svg><span>Login dengan Google</span></button>
-        <div class="intro-login-note" id="introLoginNote">Opsional — boleh dilewati, website tetap bisa dipakai tanpa login.</div>
-      </div>
       <div class="intro-hint">Ketuk untuk melewati</div>
     </div>
     <script>
@@ -621,6 +594,7 @@
       .qa-row .qa-ic{ flex:none; font-weight:800; }
       .qa-row.ok .qa-ic{ color:var(--green); }
       .qa-row.bad .qa-ic{ color:#ff8a8a; }
+      .qa-row.unver .qa-ic{ color:#fbbf24; }
       .qa-row .qa-det{ color:var(--ink3); font-size:12.5px; }
       /* ---------- Nama developer di bagian bawah drawer (VIP emas) ----------
          Teks nama "Fachri Fauzan" kini tinggal di paling bawah menu
@@ -835,7 +809,7 @@
           <button class="row-btn blue" id="btnNewProject" type="button">＋ Proyek baru</button>
         </div>
         <div class="panel" id="projectList"></div>
-        <h3 class="sub-h">RIWAYAT VERSI</h3>
+        <h3 class="sub-h">VERSI APLIKASI</h3>
         <div class="panel" id="versionList"></div>
         <h3 class="sub-h">EKSPOR WEBSITE INI</h3>
         <div class="panel" id="exportLocked">
@@ -890,7 +864,7 @@
           </div>
           <textarea id="codeEdit" spellcheck="false" aria-label="Edit kode"></textarea>
         </div>
-        <p class="code-note" id="codeNote">Tab <b>style.css</b> dan <b>app.js</b> menampilkan bagian CSS dan JavaScript yang ada di dalam index.html — ketiganya satu file utuh. Untuk mengubah kode, buka tab index.html lalu tekan Edit, ubah, dan tekan Simpan: versi baru dibuat dan Preview langsung diperbarui.</p>
+        <p class="code-note" id="codeNote">Tab <b>style.css</b> dan <b>app.js</b> menampilkan bagian CSS dan JavaScript yang ada di dalam index.html — ketiganya satu file utuh. Untuk mengubah kode, buka tab index.html lalu tekan Edit, ubah, dan tekan Simpan: kode diperbarui di tempat (nomor versi naik, versi lama digantikan — tidak menumpuk) dan Preview langsung diperbarui.</p>
       </section>
     </div>
 
@@ -1753,8 +1727,6 @@
         var opts = { theme: 'filled_black', size: 'medium', text: 'signin_with', shape: 'pill' };
         var d = $('gisBtnDrawer');
         if(d){ d.innerHTML = ''; var od = Object.assign({}, opts, { width: 248 }); google.accounts.id.renderButton(d, od); }
-        var isl = $('gisBtnIntro');
-        if(isl && document.body.contains(isl)){ isl.innerHTML = ''; var oi = Object.assign({}, opts, { width: 232 }); google.accounts.id.renderButton(isl, oi); }
         gisReady = true;
         gisClientId = cid;
       } catch(e) { gisReady = false; }
@@ -1803,17 +1775,6 @@
         if(fb) fb.style.display = gisOn ? 'none' : '';
         var slot = $('gisBtnDrawer');
         if(slot) slot.style.display = gisOn ? '' : 'none';
-      }
-      /* Zona login di intro: tombol resmi Google bila siap, tombol
-         cadangan bila belum; kalau sudah login tampilkan namanya saja. */
-      var ifb = $('btnIntroLogin'), islot = $('gisBtnIntro'), inote = $('introLoginNote');
-      if(googleUser){
-        if(ifb) ifb.style.display = 'none';
-        if(islot) islot.style.display = 'none';
-        if(inote) inote.textContent = 'Masuk sebagai ' + (googleUser.name || 'akun Google');
-      } else {
-        if(ifb) ifb.style.display = gisOn ? 'none' : '';
-        if(islot) islot.style.display = gisOn ? '' : 'none';
       }
       var pn = $('profileGoogleNote');
       if(pn) pn.style.display = googleUser ? '' : 'none';
@@ -1991,9 +1952,14 @@
       renderPreview(); renderCode(); renderFiles();
     }
     function addVersion(code, name, promptText){
-      versions.push({ v: versions.length ? versions[versions.length - 1].v + 1 : 1, name: name, code: code, prompt: promptText, time: nowTime() });
+      /* ATURAN 1 VERSI (perintah Bos): tiap proyek hanya punya SATU
+         versi. Hasil update MENGGANTIKAN versi lama — nomor versi
+         naik (v1 jadi v2, v2 jadi v3) tapi isinya tetap satu dan
+         riwayat lama dibuang, tidak menumpuk. */
+      var prevV = versions.length ? versions[versions.length - 1].v : 0;
+      versions = [{ v: prevV + 1, name: name, code: code, prompt: promptText, time: nowTime() }];
       brainCtx.lastName = name; brainCtx.lastPrompt = promptText || ''; brainCtx.lastKind = detectType((promptText || '').toLowerCase());
-      setVersion(versions.length - 1);
+      setVersion(0);
       scheduleAutoSave();
     }
 
@@ -2171,7 +2137,7 @@
       syncActiveProject();
       try {
         var list = projects.map(function(p){
-          return { id: p.id, name: p.name, updatedAt: p.updatedAt, cur: Math.min(p.cur || 0, Math.max(0, (p.versions || []).length - 1)), chat: (p.chat || []).slice(-40), versions: (p.versions || []).slice(-10) };
+          return { id: p.id, name: p.name, updatedAt: p.updatedAt, cur: 0, chat: (p.chat || []).slice(-40), versions: (p.versions || []).slice(-1) };
         });
         var payload = JSON.stringify({ savedAt: Date.now(), activeId: activeProjectId, draft: $('chatInput').value, model: $('modelSelect').value, projects: list });
         while(payload.length > 2500000 && list.length > 1){
@@ -2200,8 +2166,10 @@
       renderCode(); renderFiles();
     }
     function loadProjectIntoWorkspace(p){
-      versions = (p.versions || []).slice();
-      cur = Math.min(p.cur || 0, Math.max(0, versions.length - 1));
+      var pvs = (p.versions || []).slice();
+      if(pvs.length > 1) pvs = [pvs[pvs.length - 1]];
+      versions = pvs;
+      cur = 0;
       restoreChat(p.chat || []);
       if(versions.length) setVersion(cur);
       else { cur = 0; resetWorkspaceUI(); }
@@ -2239,7 +2207,7 @@
       pendingDeleteId = id;
       pendingModelDelete = false;
       $('confirmTitle').textContent = 'Hapus proyek?';
-      $('confirmText').textContent = 'Yakin hapus proyek "' + target.name + '"? Semua versi dan riwayat chat proyek ini akan hilang dari penyimpanan browser.';
+      $('confirmText').textContent = 'Yakin hapus proyek "' + target.name + '"? Aplikasi dan riwayat chat proyek ini akan hilang dari penyimpanan browser.';
       $('confirmModal').style.display = 'flex';
     }
     /* Konfirmasi hapus model Farvis AI — memakai modal konfirmasi yang
@@ -2335,8 +2303,8 @@
       }
       sorted.forEach(function(p){
         var isActive = p.id === activeProjectId;
-        var nVer = (p.versions || []).length;
-        var meta = (isActive ? 'Sedang dibuka · ' : '') + nVer + ' versi · ' + new Date(p.updatedAt || Date.now()).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+        var lastV = (p.versions && p.versions.length) ? p.versions[p.versions.length - 1] : null;
+        var meta = (isActive ? 'Sedang dibuka · ' : '') + (lastV ? 'v' + lastV.v + ' · ' : '') + new Date(p.updatedAt || Date.now()).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
         if(list){
           var btns = [];
           if(!isActive) btns.push({ label: 'Buka', blue: true, fn: function(){ openProject(p.id); } });
@@ -2355,7 +2323,7 @@
         if(drawerList){
           var b = document.createElement('button');
           b.className = 'drawer-proj' + (isActive ? ' active' : '');
-          b.innerHTML = '<span class="dp-name">' + escHtml(p.name) + '</span><span class="dp-meta">' + nVer + ' versi</span>';
+          b.innerHTML = '<span class="dp-name">' + escHtml(p.name) + '</span><span class="dp-meta">' + (lastV ? 'v' + lastV.v : '—') + '</span>';
           b.onclick = function(){ openProject(p.id); closeDrawer(); };
           drawerList.appendChild(b);
         }
@@ -2367,6 +2335,13 @@
       try { data = raw ? JSON.parse(raw) : null; } catch(e) { data = null; }
       if(data && Array.isArray(data.projects) && data.projects.length){
         projects = data.projects.filter(function(p){ return p && p.id && Array.isArray(p.versions); });
+        /* Migrasi aturan 1 versi: proyek lama yang riwayat versinya
+           menumpuk (v1, v2, v3, …) dibersihkan saat dimuat — tinggal
+           versi terbaru saja, nomor versinya dipertahankan. */
+        projects.forEach(function(p){
+          if(p.versions.length > 1) p.versions = [p.versions[p.versions.length - 1]];
+          p.cur = 0;
+        });
         if(projects.length){
           var act = null;
           projects.forEach(function(p){ if(p.id === data.activeId) act = p; });
@@ -2383,10 +2358,10 @@
       if(legacyRaw){
         try {
           var legacy = JSON.parse(legacyRaw);
-          var valid = (legacy.versions || []).filter(function(v){ return v && typeof v.code === 'string' && /<html/i.test(v.code) && v.code.length > 100; }).slice(-10);
+          var valid = (legacy.versions || []).filter(function(v){ return v && typeof v.code === 'string' && /<html/i.test(v.code) && v.code.length > 100; }).slice(-1);
           if(valid.length){
             var p = newProjectObject(valid[valid.length - 1].name || 'Proyek dipulihkan');
-            p.versions = valid; p.cur = valid.length - 1;
+            p.versions = valid; p.cur = 0;
             projects = [p]; activeProjectId = p.id;
             loadProjectIntoWorkspace(p);
             return true;
@@ -2625,7 +2600,7 @@
       detail.style.display = '';
       if(genState){
         var st = document.createElement('div'); st.className = 'tree-status';
-        st.innerHTML = '<span class="typing"><i></i><i></i><i></i></span> Sedang membuat versi baru… file diperbarui satu per satu.';
+        st.innerHTML = '<span class="typing"><i></i><i></i><i></i></span> Sedang memperbarui aplikasi… file diperbarui satu per satu.';
         tree.appendChild(st);
       }
       var q = fileQuery.trim().toLowerCase();
@@ -2668,13 +2643,12 @@
         { label: 'Lihat di Code', blue: true, fn: function(){ activeFtab = selectedFile; syncFtabs(); showView('code'); } },
         { label: 'Unduh', fn: function(){ downloadRaw(fileContentOf(selectedFile), fileNameOf(selectedFile)); } }
       ]));
-      versions.slice().reverse().forEach(function(x, ri){
-        var idx = versions.length - 1 - ri;
-        vl.appendChild(fileRow('v' + x.v + ' — ' + x.name, (idx === cur ? 'Versi aktif · ' : '') + x.time + ' · ' + sizeKB(x.code) + ' · "' + (x.prompt.length > 46 ? x.prompt.slice(0,46) + '…' : x.prompt) + '"', [
-          { label: idx === cur ? 'Aktif' : 'Muat', blue: idx !== cur, fn: function(){ setVersion(idx); toast('Versi v' + x.v + ' dimuat'); } },
-          { label: 'Unduh', fn: function(){ downloadCode(x.code, x.name); } }
-        ]));
-      });
+      /* Satu-satunya versi proyek ini — update menggantikan versi
+         lama, jadi tidak ada daftar riwayat yang menumpuk. */
+      vl.appendChild(fileRow('v' + v.v + ' — ' + v.name, 'Versi aktif · ' + v.time + ' · ' + sizeKB(v.code) + ' · "' + (v.prompt.length > 46 ? v.prompt.slice(0,46) + '…' : v.prompt) + '"', [
+        { label: 'Aktif', fn: function(){ toast('Ini satu-satunya versi proyek ini — update berikutnya menggantikannya, nomor versi naik'); } },
+        { label: 'Unduh', fn: function(){ downloadCode(v.code, v.name); } }
+      ]));
       renderProjects();
     }
 
@@ -3275,7 +3249,7 @@
       var model = $('modelSelect').value;
       var instr = 'Kamu adalah FARVIS AI, pembuat aplikasi web profesional. Buat SATU file HTML lengkap (<!DOCTYPE html> sampai </html>) yang utuh, mandiri (CSS dan JavaScript di dalam file yang sama), berbahasa Indonesia, tampil bagus di layar HP, dan semua tombol/fitur benar-benar berfungsi. Balas HANYA dengan kode HTML-nya saja: tanpa penjelasan, tanpa markdown, tanpa ```.';
       var user = isRevise
-        ? 'Revisi aplikasi berikut sesuai perintah, lalu kembalikan SATU file HTML lengkap hasil revisinya.\nPerintah revisi: ' + promptText + '\n\nKode aplikasi sekarang:\n' + currentCode()
+        ? 'Revisi aplikasi berikut sesuai perintah. ' + REVISE_RULES + '\nPerintah revisi: ' + promptText + '\n\nKode aplikasi sekarang:\n' + currentCode()
         : 'Buatkan aplikasi web berikut: ' + promptText;
       if(imgData) user += '\n\nPengguna melampirkan gambar sebagai REFERENSI/INSPIRASI: ambil warna, tata letak, dan gaya umum dari gambar terlampir sebagai titik awal, tapi hasil akhir TIDAK harus sama persis dengan gambar — sesuaikan dan perbaiki seperlunya supaya aplikasinya lebih bagus, lebih rapi, dan lebih nyaman dipakai daripada gambarnya. Gambar hanya inspirasi, bukan cetakan yang wajib ditiru sama persis.';
       instr += AI_BUILD_RULES;
@@ -3514,7 +3488,7 @@
     function kieGenerate(promptText, isRevise, imgData, onProgress, onLive){
       var instr = 'Kamu adalah FARVIS AI, pembuat aplikasi web profesional. Buat SATU file HTML lengkap (<!DOCTYPE html> sampai </html>) yang utuh, mandiri (CSS dan JavaScript di dalam file yang sama), berbahasa Indonesia, tampil bagus di layar HP, dan semua tombol/fitur benar-benar berfungsi. Balas HANYA dengan kode HTML-nya saja: tanpa penjelasan, tanpa markdown, tanpa ```.';
       var user = isRevise
-        ? 'Revisi aplikasi berikut sesuai perintah, lalu kembalikan SATU file HTML lengkap hasil revisinya.\nPerintah revisi: ' + promptText + '\n\nKode aplikasi sekarang:\n' + currentCode()
+        ? 'Revisi aplikasi berikut sesuai perintah. ' + REVISE_RULES + '\nPerintah revisi: ' + promptText + '\n\nKode aplikasi sekarang:\n' + currentCode()
         : 'Buatkan aplikasi web berikut: ' + promptText;
       if(imgData) user += '\n\nPengguna melampirkan gambar sebagai REFERENSI/INSPIRASI: ambil warna, tata letak, dan gaya umum dari gambar terlampir sebagai titik awal, tapi hasil akhir TIDAK harus sama persis dengan gambar — sesuaikan dan perbaiki seperlunya supaya aplikasinya lebih bagus, lebih rapi, dan lebih nyaman dipakai daripada gambarnya. Gambar hanya inspirasi, bukan cetakan yang wajib ditiru sama persis.';
       instr += AI_BUILD_RULES;
@@ -3896,7 +3870,7 @@
     function qwenGenerate(promptText, isRevise, onLive){
       var instr = 'Kamu adalah FARVIS AI, pembuat aplikasi web profesional. Buat SATU file HTML lengkap (<!DOCTYPE html> sampai </html>) yang utuh, mandiri (CSS dan JavaScript di dalam file yang sama), berbahasa Indonesia, tampil bagus di layar HP, dan semua tombol/fitur benar-benar berfungsi. PENTING: jaga kode tetap ringkas dan efisien supaya selesai ditulis (maksimal sekitar 450 baris). Balas HANYA dengan kode HTML-nya saja: tanpa penjelasan, tanpa markdown, tanpa ```.' + AI_BUILD_RULES;
       var user = isRevise
-        ? 'Revisi aplikasi berikut sesuai perintah, lalu kembalikan SATU file HTML lengkap hasil revisinya.\nPerintah revisi: ' + promptText + '\n\nKode aplikasi sekarang:\n' + currentCode().slice(0, 8000)
+        ? 'Revisi aplikasi berikut sesuai perintah. ' + REVISE_RULES + '\nPerintah revisi: ' + promptText + '\n\nKode aplikasi sekarang:\n' + currentCode().slice(0, 8000)
         : 'Buatkan aplikasi web berikut: ' + promptText;
       var msgs = [
         { role: 'system', content: instr },
@@ -4374,21 +4348,39 @@
        aplikasi yang dibuat — semua ikon/gambar harus ilustrasi yang
        digambar sendiri oleh AI (SVG inline detail / CSS / canvas)
        dengan kualitas bagus setara gambar buatan AI. */
-    var AI_BUILD_RULES = ' ATURAN UJI WAJIB: sebelum menjawab, uji kodemu sendiri satu per satu — setiap tombol dan elemen klik harus punya handler yang benar-benar bekerja, setiap fungsi yang dipanggil harus benar-benar didefinisikan, setiap getElementById harus menunjuk id yang benar-benar ada, tidak boleh ada error JavaScript, dan semua fitur yang diminta pengguna harus benar-benar ada dan sesuai permintaan; perbaiki dulu bila ada yang rusak, jangan serahkan kode yang belum lolos uji. ATURAN GAMBAR WAJIB: DILARANG memakai emoji atau stiker sebagai ikon, gambar, atau hiasan di UI aplikasi (termasuk di judul, tombol, dan placeholder — misalnya gambar muka robot TIDAK BOLEH memakai emoji robot). Semua ikon dan gambar HARUS kamu gambar sendiri sebagai ilustrasi berkualitas tinggi setara gambar buatan AI: utamakan ilustrasi SVG inline yang DETAIL dan rapi — bentuk berlapis, gradasi warna, bayangan dan highlight, proporsi bagus (contoh: muka robot digambar sebagai ilustrasi SVG detail dengan antena, mata bercahaya, panel wajah dan gradasi metalik), atau grafis CSS/canvas yang sama detailnya. Gambar tidak boleh asal-asalan atau sekadar bentuk dasar; ikon kecil pun harus SVG yang digambar rapi, bukan karakter emoji atau teks.';
+    var AI_BUILD_RULES = ' ATURAN UJI WAJIB: sebelum menjawab, uji kodemu sendiri satu per satu — setiap tombol dan elemen klik harus punya handler yang benar-benar bekerja, setiap fungsi yang dipanggil harus benar-benar didefinisikan, setiap getElementById harus menunjuk id yang benar-benar ada, tidak boleh ada error JavaScript, dan semua fitur yang diminta pengguna harus benar-benar ada dan sesuai permintaan; perbaiki dulu bila ada yang rusak, jangan serahkan kode yang belum lolos uji. ATURAN GAMBAR WAJIB: DILARANG memakai emoji atau stiker sebagai ikon, gambar, atau hiasan di UI aplikasi (termasuk di judul, tombol, dan placeholder — misalnya gambar muka robot TIDAK BOLEH memakai emoji robot). Semua ikon dan gambar HARUS kamu gambar sendiri sebagai ilustrasi berkualitas tinggi setara gambar buatan AI: utamakan ilustrasi SVG inline yang DETAIL dan rapi — bentuk berlapis, gradasi warna, bayangan dan highlight, proporsi bagus (contoh: muka robot digambar sebagai ilustrasi SVG detail dengan antena, mata bercahaya, panel wajah dan gradasi metalik), atau grafis CSS/canvas yang sama detailnya. Gambar tidak boleh asal-asalan atau sekadar bentuk dasar; ikon kecil pun harus SVG yang digambar rapi, bukan karakter emoji atau teks. ATURAN SUARA: suara itu OPSIONAL — tambahkan suara, efek suara, atau musik HANYA bila pengguna memintanya SECARA EKSPISIT dalam perintahnya. Bila tidak diminta, JANGAN ada suara sama sekali: jangan buat tombol speaker/mute, jangan pasang AudioContext, jangan memakai elemen audio atau bunyi apa pun. ATURAN KONTEN UTAMA: elemen inti aplikasi (misalnya block/piece pada game, daftar item, angka pada kalkulator) HARUS benar-benar dibuat oleh kode dan tampil saat aplikasi dijalankan — jangan sampai aplikasinya berjalan tapi konten utamanya tidak pernah digambar atau ditampilkan.';
+
+    /* Aturan revisi untuk semua mesin AI (Gemini, GPT-6.2 Sol,
+       Farvis AI): perintah perbaiki/update adalah UPDATE pada
+       aplikasi yang sudah ada — BUKAN membuat ulang dari nol.
+       Semua fitur dan perbaikan sebelumnya dipertahankan; yang
+       diubah hanya bagian yang diminta pengguna. */
+    var REVISE_RULES = 'ATURAN REVISI WAJIB: ini adalah UPDATE pada aplikasi yang SUDAH ADA, BUKAN membuat ulang dari nol. Pertahankan SEMUA fitur, fungsi, tampilan, isi, dan perbaikan yang sudah ada di kode sekarang; ubah HANYA bagian yang diminta perintah revisi; jangan menghapus, mengganti, atau menyederhanakan fitur lain; jangan mengubah nama/judul aplikasi kecuali diminta; script-nya tetap sama, hanya diperbarui pada bagian yang perlu. Kembalikan SATU file HTML lengkap hasil update-nya.';
 
     /* ================= GERBANG UJI OTOMATIS (KHUSUS MESIN AI) =================
        Setiap aplikasi dari Gemini / GPT-6.2 Sol / Farvis AI WAJIB
        lolos pengujian ini SEBELUM ditampilkan ke pengguna (Generator
        Lokal dikecualikan — ia hanya template). Pengujian: statis
-       (struktur HTML, sintaks JS, referensi id & handler, larangan
-       emoji) + dinamis (aplikasi benar-benar dijalankan di iframe
-       tersembunyi ber-sandbox yang sama seperti Preview; semua tombol
-       & elemen interaktif diklik satu per satu dan error apa pun
-       ditangkap lewat postMessage dari skrip penguji yang disuntikkan)
-       + kesesuaian topik dengan permintaan. Bila ditemukan masalah,
-       AI diminta memperbaikinya sendiri 1× lalu diuji ulang; hasilnya
-       (termasuk catatan jujur bila masih ada sisa masalah) ditampilkan
-       di chat sebagai daftar periksa. */
+       (struktur HTML, referensi id & handler, larangan emoji) +
+       dinamis (aplikasi benar-benar dijalankan di iframe tersembunyi
+       ber-sandbox yang sama seperti Preview) yang kini memeriksa
+       PERILAKU NYATA, bukan cuma struktur & klik: (1) konten utama
+       harus benar-benar tampil saat dijalankan dan tetap ada setelah
+       dipakai — foto elemen terlihat & isi canvas diambil sebelum
+       dan sesudah tombol-tombol diklik (menangkap bug block game
+       yang hilang); (2) hasil pemakaian dicoba dan diperiksa
+       benar/tidaknya (kalkulator: 7+8 harus tampil 15; aplikasi
+       daftar: item yang diketik harus benar-benar muncul); (3) audio
+       diperiksa HANYA bila suara diminta atau aplikasi memasang
+       kontrol suara — kontrol suara harus menghasilkan aktivitas
+       audio nyata (AudioContext/bunyi/media), bukan cuma bisa
+       diklik; (4) semua tombol diklik satu per satu dan error apa
+       pun ditangkap. Setiap baris periksa berstatus jujur: 'ok'
+       (terverifikasi lolos), 'bad' (terverifikasi gagal — masuk
+       daftar masalah untuk diperbaiki AI), atau 'unver' = "belum
+       terverifikasi" (TIDAK diberi ceklis hijau). Bila ditemukan
+       masalah, AI diminta memperbaikinya sendiri 1× lalu diuji
+       ulang; hasilnya ditampilkan di chat sebagai daftar periksa. */
     function qaFindEmojis(code){
       var found = [], seen = {}, m, re = /[\uD83C-\uDBFF][\uDC00-\uDFFF]|[\u2600-\u27BF]|[\u2B00-\u2BFF]|\uFE0F/g, src = String(code || '');
       while((m = re.exec(src)) !== null){ if(!seen[m[0]]){ seen[m[0]] = 1; found.push(m[0]); } if(found.length >= 8) break; }
@@ -4428,14 +4420,41 @@
         ifr.setAttribute('sandbox', 'allow-scripts allow-modals allow-forms allow-popups');
         ifr.setAttribute('aria-hidden', 'true');
         ifr.style.cssText = 'position:fixed;left:-9999px;top:0;width:390px;height:700px;border:0;visibility:hidden';
-        var headScript = '<script>window.__qaErrs=[];window.addEventListener("error",function(e){try{window.__qaErrs.push(String((e&&e.message)||"error"));}catch(x){}});<\/script>';
+        var headScript = '<script>window.__qaErrs=[];window.addEventListener("error",function(e){try{window.__qaErrs.push(String((e&&e.message)||"error"));}catch(x){}});' +
+          'window.__qaAudio={ctx:0,osc:0,buf:0,play:0};' +
+          'try{var AC=window.AudioContext||window.webkitAudioContext;if(AC){var OAC=AC;var WAC=function(){window.__qaAudio.ctx++;return new OAC();};WAC.prototype=OAC.prototype;if(window.AudioContext)window.AudioContext=WAC;if(window.webkitAudioContext)window.webkitAudioContext=WAC;}}catch(e){}' +
+          'try{if(window.OscillatorNode&&OscillatorNode.prototype.start){var os=OscillatorNode.prototype.start;OscillatorNode.prototype.start=function(){window.__qaAudio.osc++;return os.apply(this,arguments);};}}catch(e){}' +
+          'try{if(window.AudioBufferSourceNode&&AudioBufferSourceNode.prototype.start){var bs=AudioBufferSourceNode.prototype.start;AudioBufferSourceNode.prototype.start=function(){window.__qaAudio.buf++;return bs.apply(this,arguments);};}}catch(e){}' +
+          'try{if(window.HTMLMediaElement&&HTMLMediaElement.prototype.play){var mp=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){window.__qaAudio.play++;var r;try{r=mp.apply(this,arguments);}catch(e){}if(r&&r.catch)r.catch(function(){});return r;};}}catch(e){}' +
+          '<\/script>';
         var tourScript = '<script>window.addEventListener("load",function(){setTimeout(function(){' +
           'var errs=window.__qaErrs||[];var clickErrs=[];' +
-          'try{var texts=document.querySelectorAll("input[type=text],input:not([type]),input[type=search],input[type=number],textarea");for(var ti=0;ti<texts.length&&ti<6;ti++){try{texts[ti].value="tes123";texts[ti].dispatchEvent(new Event("input",{bubbles:true}));texts[ti].dispatchEvent(new Event("change",{bubbles:true}));}catch(e){clickErrs.push("Kolom isian error: "+e.message);}}' +
+          'function snap(){var vis=0;var all=document.body?document.body.querySelectorAll("*"):[];for(var i=0;i<all.length;i++){var el=all[i];var tg=el.tagName;if(tg==="SCRIPT"||tg==="STYLE"||tg==="LINK"||tg==="META"||tg==="TITLE"||tg==="BR"||tg==="NOSCRIPT")continue;try{var r=el.getBoundingClientRect();var cs=getComputedStyle(el);if(r.width>1&&r.height>1&&cs.display!=="none"&&cs.visibility!=="hidden")vis++;}catch(e){}}' +
+          'var txt=(document.body&&document.body.innerText||"").trim();var cvs=document.querySelectorAll("canvas");var cD=0,cB=0,cU=0;' +
+          'for(var ci=0;ci<cvs.length;ci++){var cv=cvs[ci];try{var cx=null;try{cx=cv.getContext("2d");}catch(e2){}if(!cx){cU++;continue;}var w=Math.min(cv.width||0,72),h=Math.min(cv.height||0,72);if(w<4||h<4){cU++;continue;}var d=cx.getImageData(0,0,w,h).data;var seen={},kinds=0,anyPx=false;for(var p=0;p<d.length;p+=32){var key=d[p]+"_"+d[p+1]+"_"+d[p+2]+"_"+d[p+3];if(d[p+3]>10)anyPx=true;if(!seen[key]){seen[key]=1;kinds++;if(kinds>4)break;}}if(kinds>4)cD++;else cB++;}catch(e){cU++;}}' +
+          'return {vis:vis,text:txt.length,canvases:cvs.length,cDrawn:cD,cBlank:cB,cUnknown:cU};}' +
+          'function findBtn(label){var bs=document.querySelectorAll("button,[role=button],input[type=button],input[type=submit]");for(var i=0;i<bs.length;i++){var t=(bs[i].textContent||bs[i].value||"").trim();if(t===label)return bs[i];}return null;}' +
+          'function calcProbe(){try{var d7=findBtn("7"),d8=findBtn("8"),pl=findBtn("+"),eq=findBtn("=");if(!d7||!d8||!pl||!eq)return null;' +
+          'var clr=findBtn("C")||findBtn("AC")||findBtn("CE");if(clr)clr.click();' +
+          'd7.click();pl.click();d8.click();eq.click();' +
+          'var out="";var cands=document.querySelectorAll("[id*=disp],[id*=layar],[id*=hasil],[id*=screen],[class*=disp],[class*=display],[class*=layar],[class*=hasil]");for(var i=0;i<cands.length;i++){var t=(cands[i].textContent||"").trim();if(t){out=t;break;}}' +
+          'if(!out){var inp=document.querySelector("input[type=text],input:not([type])");if(inp)out=String(inp.value||"").trim();}' +
+          'var ok=/(^|[^0-9])15([^0-9]|$)/.test(out.replace(/,/g,""));' +
+          'return {kind:"kalkulator",ok:ok,detail:"Uji pemakaian nyata: menekan tombol 7 + 8 = — layar menampilkan ("+(out||"kosong")+")"+(ok?" — benar, hasilnya 15.":" — SEHARUSNYA 15, jadi hitungannya salah.")};}catch(e){return null;}}' +
+          'function listProbe(){try{var inp=document.querySelector("input[type=text],input:not([type]),input[type=search],textarea");if(!inp)return null;' +
+          'var bs=document.querySelectorAll("button,[role=button],input[type=button],input[type=submit]");var add=null;for(var i=0;i<bs.length;i++){var t=(bs[i].textContent||bs[i].value||"").trim().toLowerCase();if(t==="tambah"||t==="tambahkan"||t==="add"||t==="simpan"||t==="+"||/tambah/.test(t)){add=bs[i];break;}}' +
+          'if(!add)return null;var marker="TesFarvis123";inp.value=marker;inp.dispatchEvent(new Event("input",{bubbles:true}));inp.dispatchEvent(new Event("change",{bubbles:true}));add.click();' +
+          'var found=(document.body&&document.body.innerText||"").indexOf(marker)>=0;' +
+          'return {kind:"daftar",ok:found,detail:found?"Uji pemakaian nyata: mengetik TesFarvis123 lalu menekan tombol tambah — itemnya benar-benar muncul di aplikasi.":"Uji pemakaian nyata: mengetik TesFarvis123 lalu menekan tombol tambah — itemnya TIDAK muncul di aplikasi."};}catch(e){return null;}}' +
+          'var soundCtl=false;var scEls=document.querySelectorAll("button,a,[role=button],[onclick]");for(var si=0;si<scEls.length;si++){var se=scEls[si];var hay=((se.textContent||"")+" "+(se.getAttribute("aria-label")||"")+" "+(se.getAttribute("title")||"")+" "+(se.id||"")).toLowerCase();if(/sound|audio|suara|speaker|mute|volume|musik|music|bunyi/.test(hay)){soundCtl=true;break;}}' +
+          'try{var s0=snap();' +
+          'var texts=document.querySelectorAll("input[type=text],input:not([type]),input[type=search],input[type=number],textarea");for(var ti=0;ti<texts.length&&ti<6;ti++){try{texts[ti].value="tes123";texts[ti].dispatchEvent(new Event("input",{bubbles:true}));texts[ti].dispatchEvent(new Event("change",{bubbles:true}));}catch(e){clickErrs.push("Kolom isian error: "+e.message);}}' +
+          'var probe=calcProbe()||listProbe();' +
           'var els=document.querySelectorAll("button,a[href],[onclick],[role=button],input[type=button],input[type=checkbox],input[type=radio],select");var clicked=0,total=0;' +
           'for(var i=0;i<els.length&&total<30;i++){var el=els[i];if(el.disabled)continue;var tag=el.tagName;if(tag==="A"&&(!el.getAttribute("href")||el.getAttribute("href").charAt(0)!=="#"))continue;total++;try{el.click();clicked++;}catch(e){clickErrs.push("Klik elemen ke-"+total+" error: "+e.message);}}' +
+          'setTimeout(function(){var s1=snap();var au=window.__qaAudio||{ctx:0,osc:0,buf:0,play:0};var playing=false;var mds=document.querySelectorAll("audio,video");for(var mi=0;mi<mds.length;mi++){if(!mds[mi].paused&&mds[mi].currentTime>0)playing=true;}' +
           'var bodyText=(document.body&&document.body.innerText||"").trim();var hasVisual=!!document.querySelector("img,svg,canvas,video");' +
-          'setTimeout(function(){try{parent.postMessage({__farvisQa:true,errors:errs.slice(0,6),clickErrors:clickErrs.slice(0,6),buttons:total,clicked:clicked,blank:(bodyText.length<2&&!hasVisual)},"*");}catch(e){}},450);' +
+          'try{parent.postMessage({__farvisQa:true,errors:errs.slice(0,6),clickErrors:clickErrs.slice(0,6),buttons:total,clicked:clicked,blank:(bodyText.length<2&&!hasVisual),snap0:s0,snap1:s1,probe:probe,soundCtl:soundCtl,audio:{ctx:au.ctx,osc:au.osc,buf:au.buf,play:au.play,playing:playing}},"*");}catch(e){}},450);' +
           '}catch(e){try{parent.postMessage({__farvisQa:true,errors:errs.slice(0,6),clickErrors:["Uji klik gagal: "+e.message],buttons:0,clicked:0,blank:false},"*");}catch(x){}}' +
           '},500);});<\/script>';
         var instrumented = String(code);
@@ -4474,6 +4493,9 @@
       var statics = qaStaticIssues(code);
       var emojis = qaFindEmojis(code);
       var rel = qaRelevance(code, promptText);
+      var promptLow = String(promptText || '').toLowerCase();
+      var soundAsked = /suara|sound|audio|musik|music|bunyi|efek suara|speaker|lagu|melodi/.test(promptLow);
+      var codeAudio = /AudioContext|webkitAudioContext|<audio[\s>]|\.play\s*\(/.test(code);
       return qaDynamicTest(code).then(function(dyn){
         var errors = statics.slice();
         var dynErrs = dyn ? (dyn.errors || []) : [];
@@ -4483,17 +4505,95 @@
         if(dyn && dyn.blank) errors.push('Halaman aplikasi tampak kosong saat dijalankan.');
         if(emojis.length) errors.push('Masih ada emoji/stiker di UI aplikasi (' + emojis.join(' ') + ') — ganti semuanya dengan ilustrasi SVG inline yang detail dan bagus / grafis CSS / canvas yang digambar sendiri.');
         if(!rel.ok) errors.push('Aplikasi belum sesuai permintaan: tidak ada satu pun kata kunci topik dari permintaan pengguna yang muncul di aplikasi.');
+        /* Setiap baris periksa punya state jujur: 'ok' = benar-benar
+           diverifikasi dan lolos, 'bad' = diverifikasi dan GAGAL,
+           'unver' = BELUM TERVERIFIKASI (tidak boleh diberi ceklis
+           hijau — perintah Bos setelah kasus kalkulator & Block
+           Blast yang lolos hijau tapi ternyata banyak bug). */
         var checks = [];
-        checks.push({ label: 'Struktur HTML lengkap & JavaScript valid', ok: statics.length === 0, detail: statics.length ? statics[0] : 'DOCTYPE, <body>, referensi id, handler, dan sintaks JS lolos pemeriksaan.' });
-        checks.push({ label: 'Semua tombol & elemen interaktif berfungsi', ok: clickErrs.length === 0, detail: dyn ? (dyn.buttons ? ('Sebanyak ' + dyn.clicked + ' dari ' + dyn.buttons + ' elemen interaktif diklik satu per satu dalam uji otomatis — ' + (clickErrs.length ? 'ada yang error.' : 'semuanya merespons tanpa error.')) : 'Tidak ada tombol/elemen interaktif yang perlu diuji pada aplikasi ini.') : 'Uji jalan otomatis tidak merespons dalam batas waktu — pemeriksaan statis tetap dilakukan.' });
-        checks.push({ label: 'Tidak ada bug / error saat aplikasi berjalan', ok: dynErrs.length === 0 && !(dyn && dyn.blank), detail: dyn ? (dynErrs.length ? dynErrs[0] : 'Aplikasi dimuat dan dijalankan tanpa satu pun error.') : 'Uji jalan otomatis tidak merespons dalam batas waktu — pemeriksaan statis tetap dilakukan.' });
-        checks.push({ label: 'Tanpa emoji/stiker — ikon & gambar digambar sendiri oleh AI', ok: emojis.length === 0, detail: emojis.length ? ('Masih ditemukan emoji: ' + emojis.join(' ')) : 'Tidak ada emoji/stiker; visual memakai ilustrasi buatan sendiri (SVG/CSS/canvas).' });
-        checks.push({ label: 'Sesuai dengan permintaan', ok: rel.ok, detail: rel.matched < 0 ? 'Permintaan singkat — kesesuaian dinilai dari fitur utama aplikasi.' : (rel.ok ? ('Topik permintaan terwakili di aplikasi (' + rel.matched + ' dari ' + rel.total + ' kata kunci ditemukan).') : 'Isi aplikasi belum menyebut topik yang diminta sama sekali.') });
+        checks.push({ label: 'Struktur HTML lengkap & JavaScript valid', state: statics.length === 0 ? 'ok' : 'bad', detail: statics.length ? statics[0] : 'DOCTYPE, <body>, referensi id, handler, dan sintaks JS lolos pemeriksaan.' });
+        /* Konten utama: harus benar-benar TAMPIL saat aplikasi
+           dijalankan dan TETAP ADA setelah dipakai — menangkap bug
+           seperti block game yang hilang sama sekali. */
+        var contentState, contentDetail;
+        if(!dyn || !dyn.snap0){
+          contentState = 'unver';
+          contentDetail = 'Uji jalan otomatis tidak merespons — tampilnya konten utama belum terverifikasi.';
+        } else {
+          var s0 = dyn.snap0, s1 = dyn.snap1 || dyn.snap0;
+          var present = s0.text >= 2 || s0.vis >= 3 || s0.cDrawn > 0;
+          var canvasDead = s0.canvases > 0 && s0.cDrawn === 0 && s0.cBlank > 0 && s0.text < 2 && s0.vis < 3;
+          var vanished = (s0.vis >= 4 && s1.vis <= 1) || (s0.text >= 10 && s1.text < 2) || (s0.cDrawn > 0 && s1.cDrawn === 0 && s1.cBlank > 0);
+          if(!present || canvasDead){
+            contentState = 'bad';
+            contentDetail = 'Aplikasi berjalan tapi konten utamanya TIDAK tampil — halaman nyaris kosong / canvas tidak menggambar isinya. Elemen inti aplikasi hilang.';
+            errors.push('Konten utama aplikasi TIDAK tampil saat dijalankan — elemen inti (misalnya block/piece game atau daftar isi) tidak pernah dibuat/digambar oleh kode. Pastikan kode benar-benar membuat dan menampilkan konten utamanya saat aplikasi dibuka.');
+          } else if(vanished){
+            contentState = 'bad';
+            contentDetail = 'Konten utama tampil di awal tapi HILANG setelah aplikasi dipakai (selama tombol-tombol diklik).';
+            errors.push('Konten utama aplikasi HILANG setelah dipakai — elemen inti terhapus atau tidak digambar ulang setelah interaksi. Pastikan konten utama tetap tampil selama aplikasi dipakai.');
+          } else {
+            contentState = 'ok';
+            contentDetail = 'Konten utama benar-benar tampil saat dijalankan (' + s0.vis + ' elemen terlihat' + (s0.canvases ? ', ' + s0.cDrawn + ' dari ' + s0.canvases + ' canvas menggambar isi' : '') + ') dan tetap ada setelah dipakai.';
+          }
+        }
+        checks.push({ label: 'Konten utama tampil & tetap ada saat dipakai', state: contentState, detail: contentDetail });
+        if(!dyn){
+          checks.push({ label: 'Semua tombol & elemen interaktif berfungsi', state: 'unver', detail: 'Uji jalan otomatis tidak merespons dalam batas waktu — tombol-tombolnya belum terverifikasi.' });
+        } else {
+          checks.push({ label: 'Semua tombol & elemen interaktif berfungsi', state: clickErrs.length === 0 ? 'ok' : 'bad', detail: dyn.buttons ? ('Sebanyak ' + dyn.clicked + ' dari ' + dyn.buttons + ' elemen interaktif diklik satu per satu dalam uji otomatis — ' + (clickErrs.length ? 'ada yang error.' : 'semuanya merespons tanpa error.')) : 'Tidak ada tombol/elemen interaktif yang perlu diuji pada aplikasi ini.' });
+        }
+        /* Perilaku nyata: HASIL pemakaian diperiksa (mis. 7+8 harus
+           tampil 15), bukan sekadar tombol bisa diklik. */
+        var probe = dyn ? dyn.probe : null;
+        if(probe){
+          checks.push({ label: 'Perilaku nyata — hasil pemakaian diperiksa', state: probe.ok ? 'ok' : 'bad', detail: probe.detail });
+          if(!probe.ok) errors.push('Uji pemakaian nyata GAGAL: ' + probe.detail + ' Perbaiki logika aplikasinya supaya hasil pemakaian benar.');
+        } else {
+          checks.push({ label: 'Perilaku nyata — hasil pemakaian diperiksa', state: 'unver', detail: dyn ? 'Tidak ada skenario uji hasil yang cocok untuk jenis aplikasi ini — kebenaran hasil pemakaian belum terverifikasi. Silakan tes sendiri di Preview.' : 'Uji jalan otomatis tidak merespons — perilaku aplikasi belum terverifikasi.' });
+        }
+        if(!dyn){
+          checks.push({ label: 'Tidak ada bug / error saat aplikasi berjalan', state: 'unver', detail: 'Uji jalan otomatis tidak merespons dalam batas waktu — bebas error belum terverifikasi.' });
+        } else {
+          checks.push({ label: 'Tidak ada bug / error saat aplikasi berjalan', state: (dynErrs.length === 0 && !dyn.blank) ? 'ok' : 'bad', detail: dynErrs.length ? dynErrs[0] : (dyn.blank ? 'Halaman aplikasi tampak kosong saat dijalankan.' : 'Aplikasi dimuat dan dijalankan tanpa satu pun error.') });
+        }
+        /* Audio: HANYA diperiksa bila suara diminta pengguna, atau
+           aplikasi sendiri memasang kontrol suara / kode audio.
+           Kontrol suara harus benar-benar menghasilkan aktivitas
+           audio saat dipakai — bukan cuma tampil dan bisa diklik. */
+        var audioNeeded = soundAsked || (dyn && dyn.soundCtl) || codeAudio;
+        if(audioNeeded){
+          var aState, aDetail;
+          if(!codeAudio){
+            aState = 'bad';
+            aDetail = soundAsked ? 'Suara DIMINTA dalam perintah, tapi tidak ada kode audio sama sekali di aplikasi — suara tidak akan pernah bunyi.' : 'Ada kontrol suara, tapi tidak ada kode audio sama sekali di aplikasi — suara tidak akan pernah bunyi.';
+            errors.push('Suara tidak akan pernah bunyi: tidak ada kode audio (AudioContext / elemen audio) sama sekali di aplikasi, padahal ' + (soundAsked ? 'pengguna memintanya.' : 'aplikasi memasang kontrol suara.'));
+          } else if(!dyn || !dyn.audio){
+            aState = 'unver';
+            aDetail = 'Ada kode audio, tapi uji jalan tidak merespons — bunyi suara belum terverifikasi.';
+          } else {
+            var act = dyn.audio.ctx + dyn.audio.osc + dyn.audio.buf + dyn.audio.play + (dyn.audio.playing ? 1 : 0);
+            if(dyn.soundCtl && act === 0){
+              aState = 'bad';
+              aDetail = 'Ada tombol/kontrol suara, tapi saat dipakai TIDAK ada aktivitas audio sama sekali — suaranya tidak pernah dihasilkan.';
+              errors.push('Kontrol suara (tombol speaker/mute) ada tapi tidak menghasilkan suara sama sekali saat dipakai — tidak ada AudioContext yang dibuat dan tidak ada bunyi yang dijalankan. Perbaiki supaya kontrol suara benar-benar membunyikan audio.');
+            } else if(act > 0){
+              aState = 'ok';
+              aDetail = 'Aktivitas audio nyata terdeteksi saat aplikasi dipakai (AudioContext dibuat / bunyi dijalankan' + (dyn.soundCtl ? ' lewat kontrol suaranya' : '') + ').';
+            } else {
+              aState = 'unver';
+              aDetail = 'Ada kode audio, tapi uji otomatis tidak berhasil memicu bunyinya — suara belum terverifikasi. Silakan tes sendiri di Preview.';
+            }
+          }
+          checks.push({ label: 'Suara benar-benar bunyi saat dipakai', state: aState, detail: aDetail });
+        }
+        checks.push({ label: 'Tanpa emoji/stiker — ikon & gambar digambar sendiri oleh AI', state: emojis.length === 0 ? 'ok' : 'bad', detail: emojis.length ? ('Masih ditemukan emoji: ' + emojis.join(' ')) : 'Tidak ada emoji/stiker; visual memakai ilustrasi buatan sendiri (SVG/CSS/canvas).' });
+        checks.push({ label: 'Sesuai dengan permintaan', state: rel.matched < 0 ? 'unver' : (rel.ok ? 'ok' : 'bad'), detail: rel.matched < 0 ? 'Permintaan terlalu singkat untuk diverifikasi otomatis — kesesuaian belum terverifikasi.' : (rel.ok ? ('Topik permintaan terwakili di aplikasi (' + rel.matched + ' dari ' + rel.total + ' kata kunci ditemukan).') : 'Isi aplikasi belum menyebut topik yang diminta sama sekali.') });
         return { checks: checks, errors: errors, buttons: dyn ? dyn.buttons : 0, clicked: dyn ? dyn.clicked : 0 };
       });
     }
     function qaRepair(code, errors, userText){
-      var prompt = 'Perbaiki file HTML berikut supaya LOLOS pengujian otomatis, lalu kembalikan SATU file HTML lengkap hasil perbaikannya.\nPermintaan asli pengguna: ' + userText + '\nMasalah yang ditemukan penguji otomatis:\n- ' + errors.join('\n- ') + '\nPerbaiki SEMUA masalah itu tanpa menghilangkan fitur yang diminta pengguna.' + AI_BUILD_RULES + '\n\nKode yang harus diperbaiki:\n' + String(code).slice(0, 12000);
+      var prompt = 'Perbaiki file HTML berikut supaya LOLOS pengujian otomatis, lalu kembalikan SATU file HTML lengkap hasil perbaikannya.\nPermintaan asli pengguna: ' + userText + '\nMasalah yang ditemukan penguji otomatis:\n- ' + errors.join('\n- ') + '\nPerbaiki SEMUA masalah itu TANPA menghilangkan atau mengubah fitur lain yang sudah ada — ini perbaikan terarah pada aplikasi yang sama, bukan pembuatan ulang.' + AI_BUILD_RULES + '\n\nKode yang harus diperbaiki:\n' + String(code).slice(0, 12000);
       var m = $('modelSelect').value;
       var onLive = function(delta){ if(liveGen && !stopRequested){ liveGen.raw += delta; renderLiveCode(false); } };
       var onReset = function(){ if(liveGen){ liveGen.raw = ''; renderLiveCode(true); } };
@@ -4507,9 +4607,13 @@
     }
     function qaFinalHTML(result, repairs){
       var rows = result.checks.map(function(c){
-        return '<div class="qa-row ' + (c.ok ? 'ok' : 'bad') + '"><span class="qa-ic">' + (c.ok ? '✓' : '✗') + '</span><span><b>' + escHtml(c.label) + '</b><br><span class="qa-det">' + escHtml(c.detail) + '</span></span></div>';
+        var st = c.state || (c.ok ? 'ok' : 'bad');
+        var icon = st === 'ok' ? '✓' : (st === 'bad' ? '✗' : '?');
+        var suffix = st === 'unver' ? ' — belum terverifikasi' : '';
+        return '<div class="qa-row ' + st + '"><span class="qa-ic">' + icon + '</span><span><b>' + escHtml(c.label) + suffix + '</b><br><span class="qa-det">' + escHtml(c.detail) + '</span></span></div>';
       }).join('');
-      var head = result.errors.length === 0 ? 'Lolos uji otomatis — semua pemeriksaan hijau' : 'Pengujian otomatis selesai — masih ada catatan di bawah';
+      var anyUnver = result.checks.some(function(c){ return (c.state || (c.ok ? 'ok' : 'bad')) === 'unver'; });
+      var head = result.errors.length === 0 ? (anyUnver ? 'Pemeriksaan selesai — yang bisa diuji lolos; baris bertanda ? belum terverifikasi' : 'Lolos uji otomatis — semua pemeriksaan terverifikasi hijau') : 'Pengujian otomatis selesai — masih ada catatan di bawah';
       var rep = repairs > 0 ? '<div class="qa-row ok"><span class="qa-ic">✓</span><span><b>Perbaikan otomatis</b><br><span class="qa-det">AI menemukan masalah pada draf pertama dan memperbaikinya sendiri ' + repairs + '× sebelum aplikasi ini ditampilkan.</span></span></div>' : '';
       return '<div class="qa-wrap"><div class="qa-head">' + head + '</div>' + rows + rep + '</div>';
     }
@@ -4548,7 +4652,7 @@
         if(isAI && !qaDone){
           stopChatFileProgress();
           stopGenProgress();
-          typing.innerHTML = '<p><b>Aplikasi selesai ditulis — sekarang diuji dulu sebelum ditampilkan ke Bos.</b></p>' + qaLiveHTML('Memeriksa struktur, referensi tombol, larangan emoji, lalu menjalankan aplikasi & mengklik semua tombolnya di ruang uji tersembunyi…');
+          typing.innerHTML = '<p><b>Aplikasi selesai ditulis — sekarang diuji dulu sebelum ditampilkan ke Bos.</b></p>' + qaLiveHTML('Memeriksa struktur & larangan emoji, lalu menjalankan aplikasi sungguhan di ruang uji: konten utama harus benar-benar tampil dan tetap ada, semua tombol diklik, hasil pemakaian dicoba dan diperiksa benar/tidaknya, dan suara diperiksa bila memang ada…');
           qaRunAll(code, text).then(function(res1){
             if(stopRequested || genStoppedHandled) return;
             if(!res1.errors.length){ finish(code, name, note, engine, { result: res1, repairs: 0 }); return; }
@@ -4877,30 +4981,12 @@
       $('googleClientId').value = '';
       storageDel(GOOGLE_ID_STORAGE);
       var gd = $('gisBtnDrawer'); if(gd) gd.innerHTML = '';
-      var gi = $('gisBtnIntro'); if(gi) gi.innerHTML = '';
       gisReady = false; gisClientId = '';
       updateGoogleUI();
       toast('Client ID Google dihapus dari browser ini');
     });
     $('btnGoogleLogin').addEventListener('click', googleLoginFallback);
     $('btnGoogleLogout').addEventListener('click', googleLogout);
-    var introLoginBtn = $('btnIntroLogin');
-    if(introLoginBtn) introLoginBtn.addEventListener('click', function(e){
-      /* Ketukan pada ajakan login TIDAK menutup intro — intro hanya
-         tertutup lewat ketukan di luar tombol ini atau otomatis. */
-      e.stopPropagation();
-      if(!getGoogleClientId()){
-        var inote = $('introLoginNote');
-        if(inote) inote.textContent = 'Client ID belum diisi — isi nanti di Menu → Pengaturan → Login Google. Login ini opsional; ketuk di mana saja untuk langsung masuk.';
-        return;
-      }
-      setupGoogleButtons();
-      if(gisReady){
-        var inote2 = $('introLoginNote');
-        if(inote2) inote2.textContent = 'Ketuk tombol "Login dengan Google" di atas untuk masuk — atau ketuk di mana saja untuk melewati.';
-      }
-      else toast('Layanan login Google belum termuat — cek koneksi internet');
-    });
     $('apiKey').addEventListener('input', function(){
       var k = this.value.trim();
       if(k) storageSet(API_KEY_STORAGE, k); else storageDel(API_KEY_STORAGE);
