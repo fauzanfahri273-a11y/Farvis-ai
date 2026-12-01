@@ -895,6 +895,44 @@
           <span class="pro-badge" id="proStatusBadge">Belum aktif</span>
         </div>
         <p class="pro-desc" id="proDesc">Pengguna gratis dapat <b>10 pemakaian AI per 3 hari</b> (Gemini &amp; GPT-6.2 Sol) lewat server — tanpa kunci API sendiri; Generator Lokal selalu gratis tanpa batas. Pengguna Pro memakai mesin AI <b>tanpa batas</b> — kunci terisi otomatis dari server, tersembunyi dan terkunci.</p>
+        <div class="pro-prices" id="proPrices">
+          <div class="pro-prices-head">Harga langganan Pro</div>
+          <div class="pro-price-row">
+            <div class="pro-price-info">
+              <span class="pro-price-dur">1 Bulan</span>
+              <span class="pro-price-save">Hemat 49%</span>
+            </div>
+            <div class="pro-price-amount">
+              <span class="pro-price-old">Rp99.000</span>
+              <span class="pro-price-now">Rp50.000</span>
+            </div>
+            <a class="pro-price-pick" href="https://wa.me/6285163230369?text=Halo%2C%20saya%20mau%20beli%20akses%20Pro%20FARVIS%20AI%201%20bulan%20%28Rp50.000%29" target="_blank" rel="noopener">Pilih</a>
+          </div>
+          <div class="pro-price-row">
+            <div class="pro-price-info">
+              <span class="pro-price-dur">2 Bulan</span>
+              <span class="pro-price-save">Hemat 55%</span>
+            </div>
+            <div class="pro-price-amount">
+              <span class="pro-price-old">Rp198.000</span>
+              <span class="pro-price-now">Rp90.000</span>
+            </div>
+            <a class="pro-price-pick" href="https://wa.me/6285163230369?text=Halo%2C%20saya%20mau%20beli%20akses%20Pro%20FARVIS%20AI%202%20bulan%20%28Rp90.000%29" target="_blank" rel="noopener">Pilih</a>
+          </div>
+          <div class="pro-price-row best">
+            <div class="pro-price-info">
+              <span class="pro-price-dur">3 Bulan</span>
+              <span class="pro-price-save">Hemat 56%</span>
+              <span class="pro-price-best">Paling hemat</span>
+            </div>
+            <div class="pro-price-amount">
+              <span class="pro-price-old">Rp297.000</span>
+              <span class="pro-price-now">Rp130.000</span>
+            </div>
+            <a class="pro-price-pick" href="https://wa.me/6285163230369?text=Halo%2C%20saya%20mau%20beli%20akses%20Pro%20FARVIS%20AI%203%20bulan%20%28Rp130.000%29" target="_blank" rel="noopener">Pilih</a>
+          </div>
+        </div>
+        <p class="pro-promo-note">PROMO SPESIAL — Semakin lama berlangganan, semakin hemat!</p>
         <div class="api-status" id="proQuotaLine" style="display:none"></div>
         <div id="proActivateWrap">
           <label class="profile-label" for="proCodeInput">Kode akses Pro</label>
@@ -1271,6 +1309,20 @@
       .pro-box input{ width:100%; padding:9px 11px; border:1px solid var(--line); border-radius:9px; font:inherit; font-size:14px; background:#0a1122; color:var(--ink); }
       .pro-wa-btn{ display:flex; align-items:center; justify-content:center; gap:8px; margin-top:11px; min-height:42px; padding:9px 12px; border-radius:999px; background:#128c4a; color:#fff; font-weight:700; font-size:13.5px; text-decoration:none; text-align:center; }
       .pro-wa-btn:hover{ background:#0f7a40; }
+      /* ---------- Tabel harga Pro ---------- */
+      .pro-prices{ margin:10px 0 4px; border:1px solid rgba(245,197,66,.45); border-radius:12px; overflow:hidden; background:rgba(245,197,66,.06); }
+      .pro-prices-head{ padding:8px 11px; font-size:12px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:#fbbf24; background:rgba(245,197,66,.12); }
+      .pro-price-row{ display:flex; align-items:center; gap:9px; padding:9px 11px; border-top:1px solid rgba(245,197,66,.18); }
+      .pro-price-row.best{ background:rgba(245,197,66,.10); }
+      .pro-price-info{ display:flex; flex-direction:column; gap:2px; min-width:0; }
+      .pro-price-dur{ font-size:13.5px; font-weight:700; }
+      .pro-price-save{ font-size:11px; font-weight:700; color:#4ade80; }
+      .pro-price-best{ font-size:10px; font-weight:800; letter-spacing:.05em; color:#fbbf24; text-transform:uppercase; }
+      .pro-price-amount{ margin-left:auto; text-align:right; display:flex; flex-direction:column; }
+      .pro-price-old{ font-size:11.5px; color:var(--ink3); text-decoration:line-through; }
+      .pro-price-now{ font-size:15px; font-weight:800; color:#fbbf24; }
+      .pro-price-pick{ flex:none; padding:6px 13px; border-radius:999px; background:linear-gradient(120deg,#f59e0b,#fbbf24); color:#231303; font-weight:800; font-size:12.5px; text-decoration:none; }
+      .pro-promo-note{ font-size:12px; color:#fbbf24; font-weight:700; margin:6px 0 0; text-align:center; }
       /* ---------- Indikator kuota gratis (di komposer) ---------- */
       .quota-line{ margin-top:7px; font-size:11.5px; line-height:1.45; color:var(--ink3); text-align:right; }
       .quota-line.out{ color:#fbbf24; font-weight:700; }
