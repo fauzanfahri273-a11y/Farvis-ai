@@ -324,7 +324,7 @@
           window.__farvisIntroManaged = true;
           window.__farvisIntroPending = true;
           var started = false;
-          function begin(restart){
+          function begin(restart, noEvent){
             if (restart && started){
               el.classList.remove('go');
               void el.offsetWidth;
@@ -332,16 +332,24 @@
             started = true;
             window.__farvisIntroPending = false;
             el.classList.add('go');
-            try { document.dispatchEvent(new Event('farvis-intro-start')); } catch (e) {}
+            /* Event tutup-intro hanya dikirim bila animasi dimulai
+               BERSAMA suara (atau suara memang dimatikan pengguna) —
+               bukan saat fallback senyap 0,9 dtk, supaya intro tidak
+               tertutup sebelum ketukan sempat memutar suaranya. */
+            if (!noEvent) { try { document.dispatchEvent(new Event('farvis-intro-start')); } catch (e) {} }
           }
+          /* Suara intro punya saklar sendiri ('farvis-ai-intro-sound'):
+             mematikan "Suara klik" di menu TIDAK BOLEH ikut mematikan
+             whoosh intro — itulah penyebab suara intro hilang. */
           var soundOff = false;
-          try { soundOff = localStorage.getItem('farvis-ai-click-sound') === 'off'; } catch (e) {}
+          try { soundOff = localStorage.getItem('farvis-ai-intro-sound') === 'off'; } catch (e) {}
           if (soundOff) { begin(false); return; }
           var AC = window.AudioContext || window.webkitAudioContext;
           if (!AC) { begin(false); return; }
           var ctx = new AC();
           window.__farvisAudioCtx = ctx;
           function cleanup(){
+            if (retryTimer) clearInterval(retryTimer);
             document.removeEventListener('pointerdown', onGesture, true);
             document.removeEventListener('keydown', onGesture, true);
           }
@@ -349,7 +357,6 @@
             if (window.__farvisIntroSoundPlayed) return;
             var elNow = document.getElementById('intro');
             if (!elNow || elNow.classList.contains('hide')) return;
-            window.__farvisIntroSoundPlayed = true;
             try {
               var t = ctx.currentTime;
               var dur = 1.5;
@@ -366,6 +373,7 @@
               g.gain.exponentialRampToValueAtTime(0.12, t + dur * 0.45);
               g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
               src.connect(bp); bp.connect(g); g.connect(ctx.destination);
+              window.__farvisIntroSoundPlayed = true;
               src.start(t); src.stop(t + dur);
               var o = ctx.createOscillator(); o.type = 'sine';
               o.frequency.setValueAtTime(220, t);
@@ -398,7 +406,18 @@
             if (rp0 && rp0.then) rp0.then(function(){ if (ctx.state === 'running' && !started) startWithSound(false); });
             document.addEventListener('pointerdown', onGesture, true);
             document.addEventListener('keydown', onGesture, true);
-            setTimeout(function(){ if (!started) begin(false); }, 900);
+            setTimeout(function(){ if (!started) begin(false, true); }, 900);
+            /* Coba lagi berkala: sebagian browser memberi izin audio
+               sesaat setelah halaman dimuat — begitu konteks berjalan
+               dan intro masih tampil, whoosh langsung diputar bersama
+               animasinya, tanpa menunggu ketukan. */
+            var retryN = 0;
+            var retryTimer = setInterval(function(){
+              if (!document.getElementById('intro') || window.__farvisIntroSoundPlayed || ++retryN > 15) { clearInterval(retryTimer); return; }
+              if (ctx.state === 'running') { startWithSound(started); cleanup(); clearInterval(retryTimer); return; }
+              var rpR = ctx.resume();
+              if (rpR && rpR.then) rpR.then(function(){ if (ctx.state === 'running' && document.getElementById('intro')) { startWithSound(started); cleanup(); clearInterval(retryTimer); } });
+            }, 400);
             setTimeout(cleanup, 6000);
           }
         })();
@@ -987,6 +1006,7 @@
               <p class="usage-note">Kunci tersimpan di browser ini, hanya dikirim ke penyedia model yang sedang aktif saat membuat aplikasi. Model otomatis pindah begitu kunci ditempel.</p>
             </div>
       <button class="drawer-item" id="btnSoundToggleDrawer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg><span>Suara klik</span><span class="drawer-tag" id="drawerSoundStatus">Nyala</span></button>
+      <button class="drawer-item" id="btnIntroSoundToggleDrawer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg><span>Suara intro</span><span class="drawer-tag" id="drawerIntroSoundStatus">Nyala</span></button>
       <!-- Nama developer: paling bawah drawer, gaya VIP emas berkilau -->
       <div class="drawer-credit"><span>Fachri Fauzan</span></div>
     </aside>
@@ -1643,6 +1663,7 @@
     var AUTOSAVE_STORAGE = 'farvis-ai-autosave-v1';
     var LEGACY_PROJECT_STORAGE = 'farvis-ai-project-v1';
     var SOUND_STORAGE = 'farvis-ai-click-sound';
+    var INTRO_SOUND_STORAGE = 'farvis-ai-intro-sound';
     var projects = [];
     var activeProjectId = null;
     var restoringChat = false;
@@ -1652,6 +1673,10 @@
     var pendingDeleteId = null;
     var soundOn = true;
     try { soundOn = localStorage.getItem(SOUND_STORAGE) !== 'off'; } catch(e) { soundOn = true; }
+    /* Saklar suara intro TERPISAH dari suara klik (lihat script intro di
+       atas): mematikan suara klik tidak boleh mematikan whoosh intro. */
+    var introSoundOn = true;
+    try { introSoundOn = localStorage.getItem(INTRO_SOUND_STORAGE) !== 'off'; } catch(e) { introSoundOn = true; }
     function storageGet(k){ try { return localStorage.getItem(k); } catch(e) { return null; } }
     function storageSet(k, v){ try { localStorage.setItem(k, v); return true; } catch(e) { return false; } }
     function storageDel(k){ try { localStorage.removeItem(k); } catch(e) {} }
@@ -3161,7 +3186,7 @@
          intro secara sinkron; serahkan ke sana supaya tidak dobel. */
       if(window.__farvisIntroManaged){ introSoundPlayed = true; return; }
       if(window.__farvisIntroSoundPlayed){ introSoundPlayed = true; return; }
-      if(!soundOn || introSoundPlayed) return;
+      if(!introSoundOn || introSoundPlayed) return;
       try {
         var AC = window.AudioContext || window.webkitAudioContext;
         if(!AC) return;
@@ -3218,6 +3243,8 @@
     function syncSoundLabels(){
       var label = soundOn ? 'Nyala' : 'Bisu';
       $('drawerSoundStatus').textContent = label;
+      var il = $('drawerIntroSoundStatus');
+      if(il) il.textContent = introSoundOn ? 'Nyala' : 'Bisu';
     }
     function toggleSound(){
       soundOn = !soundOn;
@@ -3225,6 +3252,12 @@
       syncSoundLabels();
       toast(soundOn ? 'Suara klik dinyalakan' : 'Suara klik dibisukan');
       if(soundOn) playClick();
+    }
+    function toggleIntroSound(){
+      introSoundOn = !introSoundOn;
+      storageSet(INTRO_SOUND_STORAGE, introSoundOn ? 'on' : 'off');
+      syncSoundLabels();
+      toast(introSoundOn ? 'Suara intro dinyalakan — dengarkan saat membuka situs' : 'Suara intro dibisukan');
     }
     document.addEventListener('click', function(e){
       var el = (e.target && e.target.closest) ? e.target.closest('button, select, summary, a, .tab, .tnode, .ftab') : null;
@@ -5230,6 +5263,7 @@
     });
     $('btnDrawerNew').addEventListener('click', function(){ createNewProject(false); closeDrawer(); showView('chat'); });
     $('btnSoundToggleDrawer').addEventListener('click', toggleSound);
+    $('btnIntroSoundToggleDrawer').addEventListener('click', toggleIntroSound);
     $('btnNewProject').addEventListener('click', function(){ createNewProject(false); showView('chat'); });
     $('btnConfirmCancel').addEventListener('click', closeConfirm);
     $('btnConfirmDelete').addEventListener('click', confirmDeleteProject);
@@ -5564,10 +5598,14 @@
         };
         if(window.__farvisIntroPending){
           document.addEventListener('farvis-intro-start', armIntroDismiss);
-        } else {
+        } else if(window.__farvisIntroSoundPlayed){
           armIntroDismiss();
           if(!introEl.classList.contains('go')) introEl.classList.add('go');
         }
+        /* Bila animasi sudah jalan dalam senyap (fallback 0,9 dtk lewat
+           sebelum script utama siap) dan suara belum berbunyi, JANGAN
+           percepat tutupnya — biarkan timer 6 detik, supaya ketukan
+           masih sempat memutar whoosh + animasi bersama. */
       }
     }
     $('previewFrame').srcdoc = '<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0;font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#f7f8fa;color:#66738c;text-align:center;padding:24px;font-size:14px;line-height:1.6}</style></head><body><p>Belum ada aplikasi.<br>Buat dulu dari tab Chat.</p></body></html>';
