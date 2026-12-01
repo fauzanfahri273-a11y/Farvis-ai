@@ -991,7 +991,7 @@
         </div>
         <input type="file" id="profileFile" hidden accept="image/*" />
         <p class="modal-text" style="margin:12px 0 16px">Foto dan nama tersimpan di browser ini, dan tampil di header serta pesan chat.</p>
-        <p class="modal-text" id="profileGoogleNote" style="display:none;margin:-6px 0 16px">Kamu sedang login Google — nama &amp; foto yang tampil berasal dari akun Google. Ketuk tombol Keluar di bawah untuk kembali ke profil manual ini.</p>
+        <p class="modal-text" id="profileGoogleNote" style="display:none;margin:-6px 0 16px">Kamu sedang login Google. Ubah nama atau foto di atas lalu tekan Simpan — profil manualmu yang akan tampil di header dan pesan chat, akun Google tetap login. Tombol &quot;Pakai nama &amp; foto Google&quot; di bawah mengembalikan tampilan ke akun Google.</p>
         <div class="google-box" id="googleBox">
           <div id="googleLoggedOut">
             <div class="gis-slot" id="gisBtnDrawer"></div>
@@ -1006,6 +1006,7 @@
               </div>
             </div>
             <div class="api-btn-row">
+              <button class="row-btn" id="btnUseGoogleProfile" type="button" style="display:none">Pakai nama &amp; foto Google</button>
               <button class="row-btn" id="btnGoogleLogout" type="button">Keluar — ganti akun</button>
             </div>
           </div>
@@ -1557,12 +1558,21 @@
 
     /* ---------- Profil (nama + foto, tersimpan di browser) ---------- */
     var PROFILE_STORAGE = 'farvis-ai-profile';
-    var profile = { name: 'F', photo: '' };
+    /* customized: true berarti pengguna sudah menekan Simpan pada profil
+       manual saat login Google — profil manual lalu MENANG atas tampilan
+       Google (nama & foto) selama login tetap aktif. */
+    var profile = { name: 'F', photo: '', customized: false };
     var pendingPhoto = null;
+    /* profileEdited: true bila nama/foto diubah selama modal Profil
+       terbuka pada sesi ini — hanya perubahan nyata yang mengaktifkan
+       profil manual di atas tampilan Google. */
+    var profileEdited = false;
     /* ---------- Login Google (opsional, Google Identity Services) ----------
-       Login TIDAK pernah menghalangi pemakaian website: ia hanya menimpa
-       nama & foto yang tampil di profil pengguna (header + gelembung pesan
-       pengguna) selama login aktif. Client ID bawaan FARVIS AI tertanam
+       Login TIDAK pernah menghalangi pemakaian website: secara bawaan ia
+       menentukan nama & foto yang tampil di profil pengguna (header +
+       gelembung pesan pengguna) selama login aktif, tetapi profil manual
+       yang disimpan pengguna selalu menang atas tampilan Google (lihat
+       profile.customized). Client ID bawaan FARVIS AI tertanam
        di kode dan selalu dipakai, jadi tombol login langsung membuka
        pemilih akun Google. Profil Google (nama, email, foto) disimpan
        di browser dan diingat, jadi tidak perlu login ulang tiap membuka
@@ -1576,10 +1586,19 @@
     var googleUser = null;
     var gisReady = false;
     var gisClientId = '';
-    /* Nama & foto yang TAMPIL: profil Google menimpa profil manual selama
-       login Google aktif; profil manual kembali tampil setelah keluar. */
-    function displayName(){ return (googleUser && googleUser.name) ? googleUser.name : profile.name; }
-    function displayPhoto(){ return (googleUser && googleUser.picture) ? googleUser.picture : profile.photo; }
+    /* Nama & foto yang TAMPIL: selama login Google aktif, tampilan Google
+       yang dipakai — KECUALI pengguna sudah menyimpan profil manual
+       (profile.customized), maka profil manual yang menang dan Google
+       hanya dipakai untuk identitas akun/developer. Setelah keluar dari
+       Google, profil manual kembali tampil sepenuhnya. */
+    function displayName(){
+      if(googleUser && !profile.customized && googleUser.name) return googleUser.name;
+      return profile.name;
+    }
+    function displayPhoto(){
+      if(googleUser && !profile.customized && googleUser.picture) return googleUser.picture;
+      return profile.photo;
+    }
     function profileInitial(){
       var n = (displayName() || '').trim();
       return n ? n.charAt(0).toUpperCase() : 'F';
@@ -1619,27 +1638,43 @@
         if(p){
           if(typeof p.name === 'string' && p.name.trim()) profile.name = p.name.trim().slice(0, 30);
           if(typeof p.photo === 'string') profile.photo = p.photo;
+          profile.customized = !!p.customized;
         }
       } catch(e) {}
       applyProfile();
     }
     function renderProfilePreview(){
       var pv = $('profilePreview');
-      var photo = pendingPhoto === null ? profile.photo : pendingPhoto;
-      var name = $('profileName').value.trim();
+      var photo, initial;
+      if(profileEdited || !googleUser){
+        /* Sedang mengedit (atau tidak login): pratinjau mengikuti isian
+           manual di modal ini. */
+        photo = pendingPhoto === null ? profile.photo : pendingPhoto;
+        var typed = $('profileName').value.trim();
+        initial = typed ? typed.charAt(0).toUpperCase() : 'F';
+      } else {
+        /* Belum ada perubahan pada sesi ini: pratinjau mengikuti nama &
+           foto yang sedang tampil (Google, atau manual bila sudah
+           pernah disimpan saat login). */
+        photo = displayPhoto();
+        initial = profileInitial();
+      }
       pv.innerHTML = '';
       if(photo){
         var im = document.createElement('img');
         im.src = photo; im.alt = 'Pratinjau foto profil';
         pv.appendChild(im);
       } else {
-        pv.textContent = name ? name.charAt(0).toUpperCase() : 'F';
+        pv.textContent = initial;
       }
       $('btnProfilePhotoRemove').style.display = photo ? '' : 'none';
     }
     function openProfile(){
       pendingPhoto = null;
-      $('profileName').value = profile.name;
+      profileEdited = false;
+      /* Kolom nama menampilkan nama yang sedang tampil, supaya yang
+         diedit adalah nama yang benar-benar terlihat. */
+      $('profileName').value = displayName();
       renderProfilePreview();
       $('profileModal').style.display = 'flex';
       /* Tombol resmi Google kini tinggal di modal ini (display:none saat
@@ -1653,13 +1688,39 @@
     }
     function closeProfile(){ $('profileModal').style.display = 'none'; }
     function saveProfile(){
+      if(googleUser && !profileEdited){
+        /* Login Google dan tidak ada perubahan manual pada sesi ini:
+           jangan timpa apa pun — tampilan yang sedang aktif tetap. */
+        closeProfile();
+        toast(profile.customized ? 'Profil manual tetap tampil — tidak ada perubahan baru' : 'Tidak ada perubahan — nama & foto Google tetap tampil');
+        return;
+      }
       var name = $('profileName').value.trim();
       profile.name = name ? name.slice(0, 30) : 'F';
       if(pendingPhoto !== null) profile.photo = pendingPhoto;
+      /* Menyimpan profil manual saat login Google: profil manual mulai
+         sekarang menang atas tampilan Google (akun Google tetap login
+         untuk identitas/developer). */
+      if(googleUser) profile.customized = true;
       storageSet(PROFILE_STORAGE, JSON.stringify(profile));
       applyProfile();
+      updateGoogleUI();
       closeProfile();
-      toast('Profil disimpan — berlaku untuk avatar kamu saja, bukan avatar FARVIS AI');
+      toast('Profil disimpan — nama & foto manualmu sekarang yang tampil');
+    }
+    function useGoogleProfile(){
+      /* Kembali memakai nama & foto Google sebagai tampilan, tanpa
+         menghapus profil manual yang tersimpan. */
+      if(!googleUser) return;
+      profile.customized = false;
+      storageSet(PROFILE_STORAGE, JSON.stringify(profile));
+      profileEdited = false;
+      pendingPhoto = null;
+      $('profileName').value = displayName();
+      renderProfilePreview();
+      applyProfile();
+      updateGoogleUI();
+      toast('Sekarang memakai nama & foto Google');
     }
 
     /* ---------- Login Google: mesin (Google Identity Services) ---------- */
@@ -1690,6 +1751,13 @@
           picture: String(p.picture || '')
         };
         storageSet(GOOGLE_PROFILE_STORAGE, JSON.stringify(googleUser));
+        /* Login baru: tampilan kembali ke nama & foto Google; profil
+           manual tetap tersimpan dan menang lagi begitu disimpan ulang
+           dari modal Profil. */
+        if(profile.customized){
+          profile.customized = false;
+          storageSet(PROFILE_STORAGE, JSON.stringify(profile));
+        }
         applyProfile();
         updateGoogleUI();
         applyAccessUI();
@@ -1746,6 +1814,10 @@
       }
       var pn = $('profileGoogleNote');
       if(pn) pn.style.display = googleUser ? '' : 'none';
+      /* Tombol kembali ke tampilan Google hanya muncul saat login DAN
+         profil manual sedang yang tampil. */
+      var ug = $('btnUseGoogleProfile');
+      if(ug) ug.style.display = (googleUser && profile.customized) ? '' : 'none';
     }
     function loadGoogleProfile(){
       try {
@@ -4685,9 +4757,9 @@
     $('btnProfileCancel').addEventListener('click', closeProfile);
     $('btnProfileSave').addEventListener('click', saveProfile);
     $('profileModal').addEventListener('click', function(e){ if(e.target === this) closeProfile(); });
-    $('profileName').addEventListener('input', renderProfilePreview);
+    $('profileName').addEventListener('input', function(){ profileEdited = true; renderProfilePreview(); });
     $('btnProfilePhoto').addEventListener('click', function(){ $('profileFile').click(); });
-    $('btnProfilePhotoRemove').addEventListener('click', function(){ pendingPhoto = ''; renderProfilePreview(); });
+    $('btnProfilePhotoRemove').addEventListener('click', function(){ pendingPhoto = ''; profileEdited = true; renderProfilePreview(); });
     $('profileFile').addEventListener('change', function(){
       var f = this.files && this.files[0];
       this.value = '';
@@ -4705,6 +4777,7 @@
           cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
           try { pendingPhoto = cv.toDataURL('image/jpeg', 0.85); }
           catch(e) { pendingPhoto = String(reader.result || ''); }
+          profileEdited = true;
           renderProfilePreview();
         };
         img.onerror = function(){ toast('Gambar tidak bisa dibaca — coba gambar lain'); };
@@ -4720,6 +4793,7 @@
     var proInpEl = $('proCodeInput'); if(proInpEl) proInpEl.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); activatePro(); } });
     $('btnGoogleLogin').addEventListener('click', googleLoginFallback);
     $('btnGoogleLogout').addEventListener('click', googleLogout);
+    var ugBtn = $('btnUseGoogleProfile'); if(ugBtn) ugBtn.addEventListener('click', useGoogleProfile);
     $('apiKey').addEventListener('input', function(){
       var k = this.value.trim();
       if(k) storageSet(API_KEY_STORAGE, k); else storageDel(API_KEY_STORAGE);
