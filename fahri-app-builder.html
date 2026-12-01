@@ -975,6 +975,20 @@
       </div>
     </div>
 
+    <!-- ======================= MODAL GANTI NAMA PROYEK ======================= -->
+    <div class="modal-overlay" id="renameModal" style="display:none">
+      <div class="modal-card" role="dialog" aria-labelledby="renameTitle">
+        <div class="modal-title" id="renameTitle">Ganti nama proyek</div>
+        <p class="modal-text">Ketik nama baru untuk proyek ini. Nama langsung tersimpan dan tampil di daftar proyek, menu samping, dan header.</p>
+        <label class="profile-label" for="renameInput">Nama proyek</label>
+        <input type="text" id="renameInput" maxlength="60" placeholder="Nama proyek" autocomplete="off" />
+        <div class="modal-row">
+          <button class="row-btn" id="btnRenameCancel" type="button">Batal</button>
+          <button class="row-btn blue" id="btnRenameSave" type="button">Simpan nama</button>
+        </div>
+      </div>
+    </div>
+
     <!-- ======================= MODAL PROFIL ======================= -->
     <div class="modal-overlay" id="profileModal" style="display:none">
       <div class="modal-card" role="dialog" aria-labelledby="profileTitle">
@@ -1159,6 +1173,9 @@
       .profile-preview img{ width:100%; height:100%; object-fit:cover; display:block; }
       .profile-label{ display:block; font-size:12.5px; font-weight:700; color:var(--ink2); margin-bottom:6px; }
       #profileName{ width:100%; box-sizing:border-box; background:rgba(13,22,44,.9); border:1px solid var(--line); border-radius:10px; color:var(--ink); padding:10px 12px; font-size:15px; font-family:inherit; margin-bottom:12px; }
+      #renameInput{ width:100%; box-sizing:border-box; background:rgba(13,22,44,.9); border:1px solid var(--line); border-radius:10px; color:var(--ink); padding:10px 12px; font-size:15px; font-family:inherit; margin-bottom:14px; }
+      .file-name.renameable{ cursor:pointer; }
+      .file-name.renameable:hover{ color:var(--blue); text-decoration:underline; }
       .profile-btn-col{ display:flex; flex-direction:column; gap:8px; }
       .profile-btn-col .row-btn{ min-height:38px; }
       /* ---------- Indikator simpan otomatis ---------- */
@@ -1961,6 +1978,45 @@
       $('confirmModal').style.display = 'flex';
     }
     function closeConfirm(){ pendingDeleteId = null; pendingModelDelete = false; $('confirmModal').style.display = 'none'; }
+    /* ---------- Ganti nama proyek ----------
+       Nama proyek bisa diganti dari tab Files (tombol "Ganti nama" atau
+       ketuk nama proyeknya). Nama baru disimpan ke objek proyek lalu
+       autoSaveNow() menuliskannya ke penyimpanan browser, dan
+       renderProjects() menggambar ulang daftar Files + daftar drawer.
+       Untuk proyek yang sedang dibuka, nama versi aktif ikut diganti
+       supaya header (projName) menampilkan nama baru dan
+       syncActiveProject() tidak menimpanya kembali dengan nama lama. */
+    var pendingRenameId = null;
+    function requestRenameProject(id){
+      var target = null;
+      projects.forEach(function(p){ if(p.id === id) target = p; });
+      if(!target) return;
+      pendingRenameId = id;
+      var inp = $('renameInput');
+      inp.value = target.name;
+      $('renameModal').style.display = 'flex';
+      setTimeout(function(){ try { inp.focus(); inp.select(); } catch(e) {} }, 60);
+    }
+    function closeRename(){ pendingRenameId = null; $('renameModal').style.display = 'none'; }
+    function confirmRenameProject(){
+      var id = pendingRenameId;
+      var name = $('renameInput').value.replace(/\s+/g, ' ').trim();
+      if(!name){ $('renameInput').focus(); return; }
+      var target = null;
+      projects.forEach(function(p){ if(p.id === id) target = p; });
+      closeRename();
+      if(!target) return;
+      if(name === target.name) return;
+      target.name = name;
+      target.updatedAt = Date.now();
+      if(id === activeProjectId){
+        var v = currentVer();
+        if(v){ v.name = name; $('projName').textContent = name; }
+      }
+      autoSaveNow();
+      renderProjects();
+      toast('Nama proyek diganti menjadi "' + name + '"');
+    }
     function confirmDeleteProject(){
       if(pendingModelDelete){
         pendingModelDelete = false;
@@ -2011,8 +2067,16 @@
           var btns = [];
           if(!isActive) btns.push({ label: 'Buka', blue: true, fn: function(){ openProject(p.id); } });
           else btns.push({ label: 'Aktif', fn: function(){ toast('Proyek ini sedang dibuka'); } });
+          btns.push({ label: 'Ganti nama', fn: function(){ requestRenameProject(p.id); } });
           btns.push({ label: 'Hapus', fn: function(){ requestDeleteProject(p.id); } });
-          list.appendChild(fileRow(p.name, meta, btns));
+          var prow = fileRow(p.name, meta, btns);
+          var pnameEl = prow.querySelector('.file-name');
+          if(pnameEl){
+            pnameEl.classList.add('renameable');
+            pnameEl.title = 'Ketuk untuk mengganti nama proyek';
+            pnameEl.onclick = function(){ requestRenameProject(p.id); };
+          }
+          list.appendChild(prow);
         }
         if(drawerList){
           var b = document.createElement('button');
@@ -4189,6 +4253,10 @@
     $('btnConfirmCancel').addEventListener('click', closeConfirm);
     $('btnConfirmDelete').addEventListener('click', confirmDeleteProject);
     $('confirmModal').addEventListener('click', function(e){ if(e.target === this) closeConfirm(); });
+    $('btnRenameCancel').addEventListener('click', closeRename);
+    $('btnRenameSave').addEventListener('click', confirmRenameProject);
+    $('renameModal').addEventListener('click', function(e){ if(e.target === this) closeRename(); });
+    $('renameInput').addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); confirmRenameProject(); } });
     $('btnProfile').addEventListener('click', openProfile);
     $('btnProfileCancel').addEventListener('click', closeProfile);
     $('btnProfileSave').addEventListener('click', saveProfile);
