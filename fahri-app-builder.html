@@ -910,26 +910,6 @@
       <div class="drawer-sec">PROYEK TERSIMPAN</div>
       <div id="drawerProjects"></div>
       <button class="drawer-item" id="btnDrawerNew"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Proyek baru</button>
-      <div class="drawer-sec">AKUN GOOGLE</div>
-      <div class="google-box" id="googleBox">
-        <div id="googleLoggedOut">
-          <div class="gis-slot" id="gisBtnDrawer"></div>
-          <button class="google-btn" id="btnGoogleLogin" type="button" style="display:none"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.9-.1-1.5-.3-2.2H12v4.3h6.5c-.1 1.1-.8 2.7-2.4 3.8l3.7 2.9c2.3-2.1 3.7-5.2 3.7-9z"/><path fill="#34A853" d="M12 24c3.2 0 5.9-1.1 7.9-2.9l-3.7-2.9c-1 .7-2.4 1.2-4.2 1.2-3.2 0-5.9-2.1-6.8-5l-3.9 3C3.3 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.2 14.4c-.2-.7-.4-1.5-.4-2.4s.1-1.7.4-2.4l-3.9-3C.5 8.2 0 10 0 12s.5 3.8 1.3 5.4l3.9-3z"/><path fill="#EA4335" d="M12 4.7c1.8 0 3 .8 3.7 1.4l3.3-3.2C17.9 1.1 15.2 0 12 0 7.3 0 3.3 2.7 1.3 6.6l3.9 3c.9-2.8 3.6-4.9 6.8-4.9z"/></svg><span>Login dengan Google</span></button>
-          <p class="google-note" id="googleNote">Login opsional — nama &amp; foto Google tampil di profil. Website tetap bisa dipakai tanpa login.</p>
-        </div>
-        <div id="googleLoggedIn" style="display:none">
-          <div class="google-user">
-            <span class="google-ava" id="googleAva"></span>
-            <div class="google-uinfo">
-              <div class="google-uname" id="googleUName"></div>
-              <div class="google-uemail" id="googleUEmail"></div>
-            </div>
-          </div>
-          <div class="api-btn-row">
-            <button class="row-btn" id="btnGoogleLogout" type="button">Keluar — ganti akun</button>
-          </div>
-        </div>
-      </div>
       <div class="drawer-sec">PENGATURAN</div>
       <div class="api-box" id="apiBox">
               <div class="acc-section" id="accGemini">
@@ -967,9 +947,9 @@
                   <span class="acc-chev" aria-hidden="true">v</span>
                 </button>
                 <div class="acc-body" id="accGoogleBody" hidden>
-                  <input type="text" id="googleClientId" placeholder="Tempel Client ID Google di sini — tersimpan di browser ini" autocomplete="off" />
-                  <div class="api-status" id="googleClientIdStatus">Client ID belum disimpan — tombol login menampilkan petunjuk ini.</div>
-                  <p class="api-status">Buat gratis di Google Cloud Console → API &amp; Layanan → Kredensial → Buat Client ID OAuth (aplikasi Web), lalu tambahkan alamat website ini sebagai JavaScript origin yang diizinkan.</p>
+                  <input type="text" id="googleClientId" placeholder="Opsional — kosongkan untuk memakai Client ID bawaan FARVIS AI" autocomplete="off" />
+                  <div class="api-status" id="googleClientIdStatus">Opsional — kosong berarti memakai Client ID bawaan FARVIS AI.</div>
+                  <p class="api-status">Kolom ini opsional: kosong = memakai Client ID bawaan FARVIS AI, jadi tombol login langsung membuka pemilih akun Google. Isi hanya bila ingin memakai Client ID Google milik sendiri — nilai yang diisi tersimpan di browser ini dan dipakai menggantikan yang bawaan; kosongkan lagi untuk kembali ke bawaan.</p>
                   <div class="api-btn-row">
                     <button class="row-btn" id="btnClearGoogleId" type="button">Hapus Client ID tersimpan</button>
                   </div>
@@ -1044,7 +1024,26 @@
         </div>
         <input type="file" id="profileFile" hidden accept="image/*" />
         <p class="modal-text" style="margin:12px 0 16px">Foto dan nama tersimpan di browser ini, dan tampil di header serta pesan chat.</p>
-        <p class="modal-text" id="profileGoogleNote" style="display:none;margin:-6px 0 16px">Kamu sedang login Google — nama &amp; foto yang tampil berasal dari akun Google. Keluar dari menu samping untuk kembali ke profil manual ini.</p>
+        <p class="modal-text" id="profileGoogleNote" style="display:none;margin:-6px 0 16px">Kamu sedang login Google — nama &amp; foto yang tampil berasal dari akun Google. Ketuk tombol Keluar di bawah untuk kembali ke profil manual ini.</p>
+        <div class="google-box" id="googleBox">
+          <div id="googleLoggedOut">
+            <div class="gis-slot" id="gisBtnDrawer"></div>
+            <button class="google-btn" id="btnGoogleLogin" type="button" style="display:none"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.9-.1-1.5-.3-2.2H12v4.3h6.5c-.1 1.1-.8 2.7-2.4 3.8l3.7 2.9c2.3-2.1 3.7-5.2 3.7-9z"/><path fill="#34A853" d="M12 24c3.2 0 5.9-1.1 7.9-2.9l-3.7-2.9c-1 .7-2.4 1.2-4.2 1.2-3.2 0-5.9-2.1-6.8-5l-3.9 3C3.3 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.2 14.4c-.2-.7-.4-1.5-.4-2.4s.1-1.7.4-2.4l-3.9-3C.5 8.2 0 10 0 12s.5 3.8 1.3 5.4l3.9-3z"/><path fill="#EA4335" d="M12 4.7c1.8 0 3 .8 3.7 1.4l3.3-3.2C17.9 1.1 15.2 0 12 0 7.3 0 3.3 2.7 1.3 6.6l3.9 3c.9-2.8 3.6-4.9 6.8-4.9z"/></svg><span>Login dengan Google</span></button>
+            <p class="google-note" id="googleNote">Login opsional — nama &amp; foto Google tampil di profil. Website tetap bisa dipakai tanpa login.</p>
+          </div>
+          <div id="googleLoggedIn" style="display:none">
+            <div class="google-user">
+              <span class="google-ava" id="googleAva"></span>
+              <div class="google-uinfo">
+                <div class="google-uname" id="googleUName"></div>
+                <div class="google-uemail" id="googleUEmail"></div>
+              </div>
+            </div>
+            <div class="api-btn-row">
+              <button class="row-btn" id="btnGoogleLogout" type="button">Keluar — ganti akun</button>
+            </div>
+          </div>
+        </div>
         <div class="modal-row">
           <button class="row-btn" id="btnProfileCancel" type="button">Batal</button>
           <button class="row-btn blue" id="btnProfileSave" type="button">Simpan</button>
@@ -1265,6 +1264,7 @@
       @media (prefers-reduced-motion: reduce){ .acc-chev{ transition:none; } }
       /* ---------- Login Google (Google Identity Services) ---------- */
       .google-box{ border:1px dashed var(--line); border-radius:12px; padding:11px; background:rgba(10,17,34,.85); margin:0 2px; }
+      .modal-card .google-box{ margin:0 0 16px; }
       .google-btn{
         display:flex; align-items:center; justify-content:center; gap:10px; width:100%; min-height:42px;
         padding:9px 14px; border-radius:999px; border:1px solid rgba(255,255,255,.25); background:#fff;
@@ -1593,12 +1593,18 @@
     /* ---------- Login Google (opsional, Google Identity Services) ----------
        Login TIDAK pernah menghalangi pemakaian website: ia hanya menimpa
        nama & foto yang tampil di profil pengguna (header + gelembung pesan
-       pengguna) selama login aktif. Client ID dibuat sendiri oleh pemilik
-       di Google Cloud Console dan disimpan seperti kunci API; profil
-       Google (nama, email, foto) disimpan di browser dan diingat, jadi
-       tidak perlu login ulang tiap membuka website. */
+       pengguna) selama login aktif. Client ID bawaan FARVIS AI tertanam
+       di kode; pemilik bisa menggantinya dengan Client ID sendiri lewat
+       Pengaturan (tersimpan seperti kunci API). Profil Google (nama,
+       email, foto) disimpan di browser dan diingat, jadi tidak perlu
+       login ulang tiap membuka website. */
     var GOOGLE_ID_STORAGE = 'farvis-ai-google-client-id';
     var GOOGLE_PROFILE_STORAGE = 'farvis-ai-google-profile';
+    /* Client ID bawaan FARVIS AI (Web application "FARVIS AI Web", Google
+       Cloud project farvis-ai-516415) — dipakai otomatis bila kolom Client
+       ID di Pengaturan kosong, jadi tombol login selalu langsung membuka
+       pemilih akun Google tanpa pernah meminta Client ID. */
+    var DEFAULT_GOOGLE_CLIENT_ID = '884120806452-qbns0r8r49d1450iqvveuj3g68v67t9c.apps.googleusercontent.com';
     var googleUser = null;
     var gisReady = false;
     var gisClientId = '';
@@ -1668,6 +1674,14 @@
       $('profileName').value = profile.name;
       renderProfilePreview();
       $('profileModal').style.display = 'flex';
+      /* Tombol resmi Google kini tinggal di modal ini (display:none saat
+         tertutup), jadi gambar ulang tombolnya selagi modal terlihat agar
+         lebarnya benar; bila pustaka Google belum termuat, tombol cadangan
+         yang tampil. */
+      var slot = $('gisBtnDrawer');
+      if(slot) slot.innerHTML = '';
+      gisReady = false; gisClientId = '';
+      setupGoogleButtons();
     }
     function closeProfile(){ $('profileModal').style.display = 'none'; }
     function saveProfile(){
@@ -1682,9 +1696,16 @@
 
     /* ---------- Login Google: mesin (Google Identity Services) ---------- */
     function getGoogleClientId(){
+      /* ID efektif: yang tersimpan di Pengaturan bila ada; kalau kosong,
+         pakai Client ID bawaan FARVIS AI — jadi tidak pernah kosong. */
       var el = $('googleClientId');
       if(el && el.value.trim()) return el.value.trim();
-      return storageGet(GOOGLE_ID_STORAGE) || '';
+      return storageGet(GOOGLE_ID_STORAGE) || DEFAULT_GOOGLE_CLIENT_ID;
+    }
+    function hasCustomGoogleClientId(){
+      var el = $('googleClientId');
+      if(el && el.value.trim()) return true;
+      return !!storageGet(GOOGLE_ID_STORAGE);
     }
     function gisAvailable(){ return !!(window.google && google.accounts && google.accounts.id); }
     function decodeJwtPayload(token){
@@ -1735,22 +1756,21 @@
     function updateGoogleUI(){
       var cid = getGoogleClientId();
       var gisOn = gisReady && !!cid;
+      var custom = hasCustomGoogleClientId();
       var short = $('googleShortStatus');
-      if(short) short.textContent = cid ? 'Sudah diisi' : 'Belum diisi';
+      if(short) short.textContent = custom ? 'Sudah diisi' : 'Bawaan FARVIS AI';
       var st = $('googleClientIdStatus');
       if(st){
-        if(cid){
-          st.textContent = 'Client ID tersimpan di browser ini — tombol "Login dengan Google" aktif di menu Akun Google.';
+        if(custom){
+          st.textContent = 'Client ID tersimpan di browser ini — tombol "Login dengan Google" aktif di modal Profil.';
           st.className = 'api-status ok';
         } else {
-          st.textContent = 'Client ID belum disimpan — tombol login menampilkan petunjuk ini.';
-          st.className = 'api-status';
+          st.textContent = 'Opsional — kosong berarti memakai Client ID bawaan FARVIS AI; tombol "Login dengan Google" tetap aktif.';
+          st.className = 'api-status ok';
         }
       }
       var note = $('googleNote');
-      if(note) note.textContent = cid
-        ? 'Login opsional — nama & foto Google tampil di profil. Website tetap bisa dipakai tanpa login.'
-        : 'Client ID Google belum diisi — ketuk tombol di atas untuk petunjuknya, lalu isi Client ID di Pengaturan di bawah.';
+      if(note) note.textContent = 'Login opsional — nama & foto Google tampil di profil. Website tetap bisa dipakai tanpa login.';
       var out = $('googleLoggedOut'), inn = $('googleLoggedIn');
       if(googleUser){
         if(out) out.style.display = 'none';
@@ -1799,20 +1819,17 @@
     }
     function googleLoginFallback(){
       /* Tombol cadangan (dipakai selama tombol resmi Google belum
-         tergambar — mis. Client ID kosong atau pustaka Google belum
-         termuat). Tidak pernah menghalangi pemakaian website. */
-      var cid = getGoogleClientId();
-      if(!cid){
-        openDrawer();
-        setKeySection(true, 'google');
-        var inp = $('googleClientId');
-        if(inp) inp.focus();
-        toast('Isi Client ID Google dulu di Pengaturan — buat gratis di Google Cloud Console');
-        return;
-      }
+         tergambar — mis. pustaka Google belum termuat). Client ID
+         efektif selalu ada (bawaan FARVIS AI bila Pengaturan kosong),
+         jadi tombol ini langsung memanggil Google Identity Services
+         dan membuka pemilih akun Google. Tidak pernah menghalangi
+         pemakaian website. */
       setupGoogleButtons();
-      if(!gisReady){ toast('Layanan login Google belum termuat — cek koneksi internet, lalu coba lagi'); return; }
-      toast('Tombol login resmi Google ada di bagian Akun Google di atas — silakan ketuk tombolnya');
+      if(!gisReady || !gisAvailable()){ toast('Layanan login Google belum termuat — cek koneksi internet, lalu coba lagi'); return; }
+      /* GIS siap dengan ID efektif: updateGoogleUI() sudah mengganti
+         tombol cadangan ini dengan tombol resmi Google ter-render di
+         kotak yang sama — ketukan berikutnya pada tombol itu langsung
+         membuka pemilih akun Google. */
     }
 
     function currentVer(){ return versions[cur] || null; }
@@ -4982,8 +4999,9 @@
       storageDel(GOOGLE_ID_STORAGE);
       var gd = $('gisBtnDrawer'); if(gd) gd.innerHTML = '';
       gisReady = false; gisClientId = '';
+      setupGoogleButtons();
       updateGoogleUI();
-      toast('Client ID Google dihapus dari browser ini');
+      toast('Client ID tersimpan dihapus — kembali memakai Client ID bawaan FARVIS AI');
     });
     $('btnGoogleLogin').addEventListener('click', googleLoginFallback);
     $('btnGoogleLogout').addEventListener('click', googleLogout);
