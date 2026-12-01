@@ -4653,7 +4653,7 @@
        aplikasi yang sudah ada — BUKAN membuat ulang dari nol.
        Semua fitur dan perbaikan sebelumnya dipertahankan; yang
        diubah hanya bagian yang diminta pengguna. */
-    var REVISE_RULES = 'ATURAN REVISI WAJIB: ini adalah UPDATE pada aplikasi yang SUDAH ADA, BUKAN membuat ulang dari nol. Pertahankan SEMUA fitur, fungsi, tampilan, isi, dan perbaikan yang sudah ada di kode sekarang; ubah HANYA bagian yang diminta perintah revisi; jangan menghapus, mengganti, atau menyederhanakan fitur lain; jangan mengubah nama/judul aplikasi kecuali diminta; script-nya tetap sama, hanya diperbarui pada bagian yang perlu. Kembalikan SATU file HTML lengkap hasil update-nya.';
+    var REVISE_RULES = 'ATURAN REVISI WAJIB: ini adalah UPDATE pada aplikasi yang SUDAH ADA, BUKAN membuat ulang dari nol. Pertahankan SEMUA fitur, fungsi, tampilan, isi, dan perbaikan yang sudah ada di kode sekarang; ubah HANYA bagian yang diminta perintah revisi; jangan menghapus, mengganti, atau menyederhanakan fitur lain; jangan mengubah nama/judul aplikasi kecuali diminta; script-nya tetap sama, hanya diperbarui pada bagian yang perlu. Kembalikan SATU file HTML lengkap hasil update-nya. LAPORAN BUG BUKAN ISI: bila pengguna melaporkan masalah (mis. "gak ada bloknya", "bloknya hilang", "tombolnya gak jalan", "gak bisa dibuka", "error"), itu adalah MASALAH yang harus DIPERBAIKI, BUKAN teks untuk ditampilkan. JANGAN PERNAH memakai kata-kata keluhan pengguna sebagai judul, heading, label, atau pesan di dalam aplikasi — judul aplikasi tetap nama aslinya (mis. Block Blast). Perbaiki akar masalahnya: pulihkan elemen inti yang hilang (papan, blok/piece, tombol, logika) supaya aplikasi benar-benar berfungsi lagi; jangan mengganti isi yang hilang dengan layar kosong atau pesan "belum ada".';
 
     /* ================= GERBANG UJI OTOMATIS (KHUSUS MESIN AI) =================
        Setiap aplikasi dari Gemini / GPT-6.2 Sol / Farvis AI WAJIB
@@ -4689,6 +4689,12 @@
       if(!/<!DOCTYPE html/i.test(code)) issues.push('Tag <!DOCTYPE html> hilang di awal file.');
       if(!/<\/html>/i.test(code)) issues.push('Tag </html> penutup hilang — file terpotong.');
       if(!/<body[\s>]/i.test(code) || !/<\/body>/i.test(code)) issues.push('Struktur <body> tidak lengkap.');
+      /* Judul/heading tidak boleh memakai kata keluhan pengguna
+         ("Gak ada bloknya" dsb.) — keluhan itu masalah yang harus
+         diperbaiki, bukan judul; judul tetap nama asli aplikasi. */
+      var tm = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(code), h1m = /<h1[^>]*>([\s\S]*?)<\/h1>/i.exec(code);
+      var headTxt = (((tm && tm[1]) || '') + ' ' + ((h1m && h1m[1]) || '')).replace(/<[^>]*>/g, ' ').toLowerCase();
+      if(/gak ada|ga ada|belum ada|tidak ada|tidak bisa|nggak ada|enggak ada/.test(headTxt)) issues.push('Judul/heading aplikasi memakai kata keluhan pengguna ("' + headTxt.trim().slice(0, 60) + '") — keluhan itu masalah yang harus diperbaiki, bukan judul. Judul tetap nama asli aplikasi, dan elemen inti yang hilang (mis. blok/papan game) harus dipulihkan.');
       var js = extractJS(code);
       if(js){
         /* Sintaks JS yang rusak tidak dicek dengan menjalankan kode di
@@ -4752,7 +4758,8 @@
           'for(var i=0;i<els.length&&total<30;i++){var el=els[i];if(el.disabled)continue;var tag=el.tagName;if(tag==="A"&&(!el.getAttribute("href")||el.getAttribute("href").charAt(0)!=="#"))continue;total++;try{el.click();clicked++;}catch(e){clickErrs.push("Klik elemen ke-"+total+" error: "+e.message);}}' +
           'setTimeout(function(){var s1=snap();var au=window.__qaAudio||{ctx:0,osc:0,buf:0,play:0};var playing=false;var mds=document.querySelectorAll("audio,video");for(var mi=0;mi<mds.length;mi++){if(!mds[mi].paused&&mds[mi].currentTime>0)playing=true;}' +
           'var bodyText=(document.body&&document.body.innerText||"").trim();var hasVisual=!!document.querySelector("img,svg,canvas,video");' +
-          'try{parent.postMessage({__farvisQa:true,errors:errs.slice(0,6),clickErrors:clickErrs.slice(0,6),buttons:total,clicked:clicked,blank:(bodyText.length<2&&!hasVisual),snap0:s0,snap1:s1,probe:probe,soundCtl:soundCtl,audio:{ctx:au.ctx,osc:au.osc,buf:au.buf,play:au.play,playing:playing}},"*");}catch(e){}},450);' +
+          'var lowT=bodyText.toLowerCase();var emptyHit="";var emptyList=["belum ada blok","gak ada blok","ga ada blok","tidak ada blok","belum ada piece","tidak ada piece","belum ada balok","menambahkan blok pertama","tambahkan blok pertama","mulai susun ruang kerja"];for(var ei=0;ei<emptyList.length;ei++){if(lowT.indexOf(emptyList[ei])>=0){emptyHit=emptyList[ei];break;}}' +
+          'try{parent.postMessage({__farvisQa:true,errors:errs.slice(0,6),clickErrors:clickErrs.slice(0,6),buttons:total,clicked:clicked,blank:(bodyText.length<2&&!hasVisual),emptyState:emptyHit,snap0:s0,snap1:s1,probe:probe,soundCtl:soundCtl,audio:{ctx:au.ctx,osc:au.osc,buf:au.buf,play:au.play,playing:playing}},"*");}catch(e){}},450);' +
           '}catch(e){try{parent.postMessage({__farvisQa:true,errors:errs.slice(0,6),clickErrors:["Uji klik gagal: "+e.message],buttons:0,clicked:0,blank:false},"*");}catch(x){}}' +
           '},500);});<\/script>';
         var instrumented = String(code);
@@ -4826,6 +4833,14 @@
             contentState = 'bad';
             contentDetail = 'Aplikasi berjalan tapi konten utamanya TIDAK tampil — halaman nyaris kosong / canvas tidak menggambar isinya. Elemen inti aplikasi hilang.';
             errors.push('Konten utama aplikasi TIDAK tampil saat dijalankan — elemen inti (misalnya block/piece game atau daftar isi) tidak pernah dibuat/digambar oleh kode. Pastikan kode benar-benar membuat dan menampilkan konten utamanya saat aplikasi dibuka.');
+          } else if(dyn.emptyState){
+            /* Layar kosong yang menyamar sebagai konten: game menampilkan
+               pesan "belum ada blok" dsb. sebagai pengganti papan/blok —
+               ini BUKAN perbaikan. AI diminta memperbaikinya sendiri
+               sebelum aplikasi ditampilkan (gerbang qaRepair). */
+            contentState = 'bad';
+            contentDetail = 'Aplikasi menampilkan pesan kosong ("' + dyn.emptyState + '") sebagai pengganti isi game — blok/papan tidak pernah dibuat.';
+            errors.push('Aplikasi menampilkan pesan kosong sebagai pengganti isi game ("' + dyn.emptyState + '") — ini BUKAN perbaikan. Pulihkan papan dan blok game supaya bisa dimainkan. JANGAN PERNAH memakai kata-kata keluhan pengguna ("gak ada bloknya" dsb.) sebagai judul atau teks di dalam aplikasi; judul tetap nama asli gamenya.');
           } else if(vanished){
             contentState = 'bad';
             contentDetail = 'Konten utama tampil di awal tapi HILANG setelah aplikasi dipakai (selama tombol-tombol diklik).';
