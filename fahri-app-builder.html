@@ -29,7 +29,7 @@
       }
       a{ color:var(--blue); }
       button{ font:inherit; cursor:pointer; }
-      .wrap{ max-width:1060px; margin:0 auto; padding:0 10px 122px; }
+      .wrap{ max-width:1060px; margin:0 auto; padding:0 10px 96px; }
 
       /* ---------- Top bar (SpinBuild style) ---------- */
       .topbar{
@@ -222,7 +222,7 @@
       .intro.go .intro-logo-wrap::after{ animation:introRing 1.8s ease-out .3s both; }
       .intro-dev{
         position:relative; margin-top:17px; padding:0 16px; text-align:center; overflow:hidden;
-        font-size:clamp(17px, 5vw, 22px); font-weight:800; letter-spacing:.22em; text-indent:.22em; text-transform:uppercase;
+        font-size:clamp(14px, 4.2vw, 18px); font-weight:800; letter-spacing:.22em; text-indent:.22em; text-transform:uppercase;
         background:linear-gradient(100deg,#8a6a1f 0%,#d4af37 22%,#fff6c9 40%,#ffffff 50%,#fff6c9 60%,#d4af37 78%,#8a6a1f 100%);
         background-size:220% auto; background-position:112% center;
         -webkit-background-clip:text; background-clip:text; color:transparent; -webkit-text-fill-color:transparent;
@@ -566,25 +566,23 @@
       .qa-row.ok .qa-ic{ color:var(--green); }
       .qa-row.bad .qa-ic{ color:#ff8a8a; }
       .qa-row .qa-det{ color:var(--ink3); font-size:12.5px; }
-      /* ---------- Kredit developer (VIP emas, kecil tapi mewah) ----------
-         Strip TETAP di paling bawah layar, di bawah bar tab, jadi selalu
-         kelihatan di semua halaman (Chat/Files/Code/Preview). Bar tab
-         digeser naik setinggi strip ini lewat aturan .tabbar di tema. */
-      .dev-credit{
-        position:fixed; left:0; right:0; bottom:0; z-index:51; text-align:center;
-        padding:5px 10px calc(5px + env(safe-area-inset-bottom));
-        font-size:11px; font-weight:700; letter-spacing:.14em; line-height:1.35;
-        background:rgba(5,9,20,.96); border-top:1px solid rgba(212,175,55,.40);
-        box-shadow:0 -6px 22px rgba(1,4,14,.5), 0 -1px 14px rgba(212,175,55,.12);
+      /* ---------- Nama developer di bagian bawah drawer (VIP emas) ----------
+         Teks nama "Fachri Fauzan" kini tinggal di paling bawah menu
+         hamburger/drawer, tetap kecil tapi mewah: gradasi emas berkilau
+         dengan glow lembut dan kilau yang menyapu huruf-hurufnya. */
+      .drawer-credit{
+        margin-top:22px; padding:15px 10px 2px; text-align:center;
+        border-top:1px solid rgba(212,175,55,.40);
+        font-size:12px; font-weight:700; letter-spacing:.14em; line-height:1.35;
       }
-      .dev-credit span{
+      .drawer-credit span{
         background:linear-gradient(100deg,#8a6a1f 0%,#d4af37 25%,#fff3c4 50%,#d4af37 75%,#8a6a1f 100%);
         background-size:200% auto; -webkit-background-clip:text; background-clip:text; color:transparent; -webkit-text-fill-color:transparent;
         filter:drop-shadow(0 0 7px rgba(212,175,55,.55)) drop-shadow(0 1px 10px rgba(212,175,55,.25));
         animation:devShine 3.2s linear infinite;
       }
       @keyframes devShine{ to{ background-position:200% center; } }
-      @media (prefers-reduced-motion: reduce){ .dev-credit span{ animation:none; } }
+      @media (prefers-reduced-motion: reduce){ .drawer-credit span{ animation:none; } }
       /* ---------- Otak lokal Qwen Coder 3B: progres unduhan model ---------- */
       .qdl-live{ margin-top:10px; border:1px solid var(--line); border-radius:12px; padding:10px 11px; background:rgba(2,6,18,.30); text-align:left; }
       .qdl-title{ font-size:13px; font-weight:700; color:var(--ink); margin-bottom:8px; }
@@ -853,8 +851,6 @@
         </button>
       </div>
     </nav>
-    <!-- Kredit developer: strip tetap di paling bawah layar, DI BAWAH bar tab — selalu terlihat di semua halaman -->
-    <div class="dev-credit"><span>Fachri Fauzan</span></div>
     <!-- ======================= DRAWER (MENU SAMPING) ======================= -->
     <div class="drawer-overlay" id="drawerOverlay"></div>
     <aside class="drawer" id="drawer" aria-hidden="true" aria-label="Menu samping">
@@ -922,6 +918,8 @@
               <p class="usage-note">Kunci tersimpan di browser ini, hanya dikirim ke penyedia model yang sedang aktif saat membuat aplikasi. Model otomatis pindah begitu kunci ditempel.</p>
             </div>
       <button class="drawer-item" id="btnSoundToggleDrawer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg><span>Suara klik</span><span class="drawer-tag" id="drawerSoundStatus">Nyala</span></button>
+      <!-- Nama developer: paling bawah drawer, gaya VIP emas berkilau -->
+      <div class="drawer-credit"><span>Fachri Fauzan</span></div>
     </aside>
 
     <!-- ======================= MODAL KONFIRMASI HAPUS ======================= -->
@@ -1068,7 +1066,7 @@
       .editor{ background:#05080f; border-color:rgba(96,165,250,.35); box-shadow:0 0 30px rgba(59,130,246,.10); }
       .gutter{ background:#05080f; }
       #codeEdit{ background:#05080f; }
-      .tabbar{ background:rgba(5,9,20,.92); backdrop-filter:blur(10px); border-top:1px solid rgba(96,165,250,.35); bottom:calc(27px + env(safe-area-inset-bottom)); }
+      .tabbar{ background:rgba(5,9,20,.92); backdrop-filter:blur(10px); border-top:1px solid rgba(96,165,250,.35); }
       .tab{ color:var(--ink2); }
       .tab.on{ color:var(--cyan); }
       .tab.on::after{ background:linear-gradient(90deg,#22d3ee,#818cf8,#e879f9); box-shadow:0 0 10px rgba(56,189,248,.7); }
