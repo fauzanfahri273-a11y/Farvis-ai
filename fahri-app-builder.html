@@ -763,7 +763,7 @@
               <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4l17.8-7.5c.8-.35.8-1.45 0-1.8L3.4 3.6c-.66-.29-1.39.2-1.39.91L2 9.12c0 .5.37.93.87.99L17 12 2.87 13.88c-.5.07-.87.5-.87 1l.01 4.61c0 .72.73 1.2 1.39.91z"/></svg>
             </button>
           </div>
-
+          <div class="quota-line" id="quotaLine" style="display:none"></div>
         </div>
       </section>
 
@@ -894,7 +894,8 @@
           <span class="pro-title">FARVIS AI Pro</span>
           <span class="pro-badge" id="proStatusBadge">Belum aktif</span>
         </div>
-        <p class="pro-desc" id="proDesc">Pengguna Pro bisa memakai mesin AI (Gemini &amp; GPT-6.2 Sol) tanpa mencari kunci API sendiri — kunci terisi otomatis dari server, tersembunyi dan terkunci. Pengguna gratis memakai Generator Lokal.</p>
+        <p class="pro-desc" id="proDesc">Pengguna gratis dapat <b>10 pemakaian AI per 3 hari</b> (Gemini &amp; GPT-6.2 Sol) lewat server — tanpa kunci API sendiri; Generator Lokal selalu gratis tanpa batas. Pengguna Pro memakai mesin AI <b>tanpa batas</b> — kunci terisi otomatis dari server, tersembunyi dan terkunci.</p>
+        <div class="api-status" id="proQuotaLine" style="display:none"></div>
         <div id="proActivateWrap">
           <label class="profile-label" for="proCodeInput">Kode akses Pro</label>
           <input type="text" id="proCodeInput" placeholder="Masukkan kode akses dari developer" autocomplete="off" />
@@ -990,6 +991,9 @@
           <button class="row-btn danger" id="btnProfilePhotoRemove" type="button">Hapus foto — kembali ke huruf awal</button>
         </div>
         <input type="file" id="profileFile" hidden accept="image/*" />
+        <div class="profile-label">Bingkai avatar</div>
+        <div class="frame-grid" id="frameGrid"></div>
+        <p class="usage-note" id="frameNote" style="margin-bottom:14px"></p>
         <p class="modal-text" style="margin:12px 0 16px">Foto dan nama tersimpan di browser ini, dan tampil di header serta pesan chat.</p>
         <p class="modal-text" id="profileGoogleNote" style="display:none;margin:-6px 0 16px">Kamu sedang login Google. Ubah nama atau foto di atas lalu tekan Simpan — profil manualmu yang akan tampil di header dan pesan chat, akun Google tetap login. Tombol &quot;Pakai nama &amp; foto Google&quot; di bawah mengembalikan tampilan ke akun Google.</p>
         <div class="google-box" id="googleBox">
@@ -1262,6 +1266,29 @@
       .pro-box input{ width:100%; padding:9px 11px; border:1px solid var(--line); border-radius:9px; font:inherit; font-size:14px; background:#0a1122; color:var(--ink); }
       .pro-wa-btn{ display:flex; align-items:center; justify-content:center; gap:8px; margin-top:11px; min-height:42px; padding:9px 12px; border-radius:999px; background:#128c4a; color:#fff; font-weight:700; font-size:13.5px; text-decoration:none; text-align:center; }
       .pro-wa-btn:hover{ background:#0f7a40; }
+      /* ---------- Indikator kuota gratis (di komposer) ---------- */
+      .quota-line{ margin-top:7px; font-size:11.5px; line-height:1.45; color:var(--ink3); text-align:right; }
+      .quota-line.out{ color:#fbbf24; font-weight:700; }
+      /* ---------- Bingkai avatar profil (per peran) ----------
+         Ungu = khusus developer; emas = Premium (Pro); gratis = tanpa
+         bingkai. Kelas fr-* ditempel ke elemen avatar mana pun (tombol
+         header, gelembung pesan pengguna, foto besar modal Profil). */
+      .fr-ungu-neon{ box-shadow:0 0 0 2px #a855f7, 0 0 14px 3px rgba(168,85,247,.8); }
+      .fr-ungu-galaxy{ box-shadow:0 0 0 2px #7c3aed, 0 0 0 4px #ec4899, 0 0 18px 5px rgba(139,92,246,.55); }
+      .fr-ungu-petir{ box-shadow:0 0 0 1.5px #f5d0fe, 0 0 0 3.5px #9333ea, 0 0 22px 7px rgba(192,38,211,.65); }
+      .fr-emas-klasik{ box-shadow:0 0 0 2px #d4af37, 0 0 10px 2px rgba(212,175,55,.55); }
+      .fr-emas-royal{ box-shadow:0 0 0 2px #ffd700, 0 0 0 4.5px #92400e, 0 0 16px 4px rgba(245,197,66,.5); }
+      .fr-emas-bintang{ box-shadow:0 0 0 2px #fde68a, 0 0 24px 8px rgba(251,191,36,.7), inset 0 0 5px rgba(255,255,255,.55); }
+      /* ---------- Pemilih bingkai di modal Profil ---------- */
+      .frame-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(76px,1fr)); gap:9px; margin-bottom:4px; }
+      .frame-opt{ position:relative; display:flex; flex-direction:column; align-items:center; gap:6px; padding:11px 4px 8px; border-radius:12px; border:1px solid var(--line); background:rgba(13,22,44,.6); color:var(--ink); font:inherit; cursor:pointer; }
+      .frame-opt.sel{ border-color:var(--blue); box-shadow:0 0 0 1px var(--blue); }
+      .frame-opt.locked{ opacity:.55; cursor:not-allowed; }
+      .frame-prev{ width:40px; height:40px; border-radius:50%; background:linear-gradient(135deg,#334155,#1e293b); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:16px; color:#fff; flex:none; }
+      .frame-name{ font-size:11px; font-weight:600; text-align:center; line-height:1.25; }
+      .frame-lock{ position:absolute; top:5px; right:5px; width:15px; height:15px; color:#fbbf24; }
+      .frame-lock svg{ width:100%; height:100%; display:block; }
+      .frame-tag{ font-size:9.5px; font-weight:800; letter-spacing:.06em; color:var(--ink3); text-transform:uppercase; }
       .api-box input:disabled{ opacity:.72; cursor:not-allowed; }
     </style>
 
@@ -1561,7 +1588,10 @@
     /* customized: true berarti pengguna sudah menekan Simpan pada profil
        manual saat login Google — profil manual lalu MENANG atas tampilan
        Google (nama & foto) selama login tetap aktif. */
-    var profile = { name: 'F', photo: '', customized: false };
+    /* frame: pilihan bingkai avatar tersimpan bersama profil.
+       null = belum pernah memilih (ikut bawaan peran); '' = pengguna
+       memilih "Tanpa bingkai" secara eksplisit. */
+    var profile = { name: 'F', photo: '', customized: false, frame: null };
     var pendingPhoto = null;
     /* profileEdited: true bila nama/foto diubah selama modal Profil
        terbuka pada sesi ini — hanya perubahan nyata yang mengaktifkan
@@ -1614,6 +1644,7 @@
       } else {
         el.textContent = profileInitial();
       }
+      applyFrameTo(el);
     }
     function fillBotAvatar(el){
       /* Avatar BOT: selalu logo FARVIS AI yang tetap — tidak pernah memakai foto atau nama profil pengguna. */
@@ -1639,9 +1670,110 @@
           if(typeof p.name === 'string' && p.name.trim()) profile.name = p.name.trim().slice(0, 30);
           if(typeof p.photo === 'string') profile.photo = p.photo;
           profile.customized = !!p.customized;
+          if(typeof p.frame === 'string') profile.frame = p.frame;
         }
       } catch(e) {}
       applyProfile();
+    }
+    /* ---------- Bingkai avatar (per peran) ----------
+       Developer: bingkai UNGU menyala (khusus developer — peran lain
+       tidak bisa memilihnya); bawaan "Ungu Neon".
+       Premium (Pro): bingkai EMAS menyala; begitu Pro aktif, "Emas
+       Klasik" otomatis terpasang (bisa diganti di modal Profil).
+       Gratis: tanpa bingkai. Pilihan tersimpan di browser bersama
+       profil; bingkai yang terkunci untuk peran pengguna tidak tampil
+       walau tersimpan (mis. Pro dinonaktifkan → emas sembunyi lagi). */
+    var FRAMES = [
+      { id: '', name: 'Tanpa bingkai', group: 'none' },
+      { id: 'emas-klasik', name: 'Emas Klasik', group: 'pro' },
+      { id: 'emas-royal', name: 'Emas Royal', group: 'pro' },
+      { id: 'emas-bintang', name: 'Emas Bintang', group: 'pro' },
+      { id: 'ungu-neon', name: 'Ungu Neon', group: 'dev' },
+      { id: 'ungu-galaxy', name: 'Ungu Galaxy', group: 'dev' },
+      { id: 'ungu-petir', name: 'Ungu Petir', group: 'dev' }
+    ];
+    var FRAME_CLASSES = ['fr-ungu-neon', 'fr-ungu-galaxy', 'fr-ungu-petir', 'fr-emas-klasik', 'fr-emas-royal', 'fr-emas-bintang'];
+    function frameById(id){
+      for(var i = 0; i < FRAMES.length; i++) if(FRAMES[i].id === id) return FRAMES[i];
+      return null;
+    }
+    function frameUnlocked(f){
+      if(!f || f.group === 'none') return true;
+      if(f.group === 'pro') return isProUser() || isDeveloper();
+      return isDeveloper();
+    }
+    function effectiveFrame(){
+      var f = profile.frame;
+      if(isDeveloper()){
+        if(f === null || f === undefined) return 'ungu-neon';
+        if(f === '') return '';
+        return frameById(f) ? f : 'ungu-neon';
+      }
+      if(isProUser()){
+        if(f === null || f === undefined) return 'emas-klasik';
+        if(f === '') return '';
+        var d = frameById(f);
+        return (d && d.group === 'pro') ? f : 'emas-klasik';
+      }
+      return '';
+    }
+    function applyFrameTo(el){
+      if(!el || !el.classList) return;
+      for(var i = 0; i < FRAME_CLASSES.length; i++) el.classList.remove(FRAME_CLASSES[i]);
+      var fr = effectiveFrame();
+      if(fr) el.classList.add('fr-' + fr);
+    }
+    function setFrame(id){
+      profile.frame = id;
+      storageSet(PROFILE_STORAGE, JSON.stringify(profile));
+      applyProfile();
+      renderProfilePreview();
+      renderFrameOptions();
+      var d = frameById(id);
+      toast(d && id ? ('Bingkai diganti: ' + d.name) : 'Bingkai dilepas');
+    }
+    function renderFrameOptions(){
+      var grid = $('frameGrid');
+      if(!grid) return;
+      grid.innerHTML = '';
+      var cur = effectiveFrame();
+      FRAMES.forEach(function(f){
+        var un = frameUnlocked(f);
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'frame-opt' + (f.id === cur ? ' sel' : '') + (un ? '' : ' locked');
+        var prev = document.createElement('span');
+        prev.className = 'frame-prev' + (f.id ? ' fr-' + f.id : '');
+        prev.textContent = profileInitial();
+        b.appendChild(prev);
+        var nm = document.createElement('span');
+        nm.className = 'frame-name';
+        nm.textContent = f.name;
+        b.appendChild(nm);
+        if(!un){
+          b.disabled = true;
+          b.setAttribute('aria-disabled', 'true');
+          var lk = document.createElement('span');
+          lk.className = 'frame-lock';
+          lk.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+          b.appendChild(lk);
+          var tag = document.createElement('span');
+          tag.className = 'frame-tag';
+          tag.textContent = f.group === 'dev' ? 'Developer' : 'Pro';
+          b.appendChild(tag);
+        } else {
+          (function(fid){ b.addEventListener('click', function(){ setFrame(fid); }); })(f.id);
+        }
+        grid.appendChild(b);
+      });
+      var note = $('frameNote');
+      if(note){
+        note.textContent = isDeveloper()
+          ? 'Kamu login sebagai developer — semua bingkai terbuka; bingkai ungu khusus developer.'
+          : (isProUser()
+            ? 'Pro aktif — bingkai emas terbuka dan bisa dipilih. Bingkai ungu khusus developer.'
+            : 'Bingkai emas terkunci untuk pengguna gratis — aktifkan Pro untuk membukanya. Bingkai ungu khusus developer.');
+      }
     }
     function renderProfilePreview(){
       var pv = $('profilePreview');
@@ -1667,6 +1799,7 @@
       } else {
         pv.textContent = initial;
       }
+      applyFrameTo(pv);
       $('btnProfilePhotoRemove').style.display = photo ? '' : 'none';
     }
     function openProfile(){
@@ -1676,6 +1809,7 @@
          diedit adalah nama yang benar-benar terlihat. */
       $('profileName').value = displayName();
       renderProfilePreview();
+      renderFrameOptions();
       $('profileModal').style.display = 'flex';
       /* Tombol resmi Google kini tinggal di modal ini (display:none saat
          tertutup), jadi gambar ulang tombolnya selagi modal terlihat agar
@@ -1865,7 +1999,12 @@
          asli; kunci TIDAK PERNAH ada di halaman ini. Kolom kunci di
          Pengaturan menampilkan "Terisi otomatis — Pro", tersembunyi &
          terkunci (tidak bisa dilihat / disalin / diedit).
-       • Gratis: hanya Generator Lokal (tanpa API); kolom kunci terkunci.
+       • Gratis: 10 pemakaian AI per 3 hari lewat server yang sama (satu
+         balasan chat AI / satu pembuatan aplikasi AI = 1 pemakaian,
+         dihitung di browser; jendela 3 hari bergulir — bukan reset
+         tengah malam); kuota habis → pemakaian AI diblokir + ajakan
+         upgrade Pro. Generator Lokal selalu gratis, tanpa batas, dan
+         tidak dihitung. Kolom kunci terkunci.
        Daftar kode & kunci API disimpan di server (environment variables),
        BUKAN di halaman ini. Bila endpoint server belum tersedia, pengguna
        diberi pesan jelas "Server Pro belum aktif, hubungi developer" —
@@ -1957,7 +2096,7 @@
       applyAccessUI();
       updateEngineBadge();
       refreshApiAlert();
-      toast('Pro dinonaktifkan di browser ini — mesin AI terkunci lagi (Generator Lokal tetap bisa).');
+      toast('Pro dinonaktifkan di browser ini — pemakaian AI kembali memakai kuota gratis (Generator Lokal tetap tanpa batas).');
     }
     /* Panggilan AI pengguna Pro: dikirim ke server; server memanggil
        penyedia AI dengan kunci aslinya dan mengembalikan teks jawaban
@@ -1965,6 +2104,10 @@
        Kunci API asli tidak pernah dikirim ke browser ini. */
     function proServerGenerate(payload){
       payload.code = proState.code;
+      /* Penanda paket pengirim: 'pro' (kode aktif, tanpa batas) atau
+         'free' (kuota gratis 10 per 3 hari) — server menegakkan batas
+         yang sama dari sisinya nanti. */
+      payload.plan = isProUser() ? 'pro' : 'free';
       var controller = window.AbortController ? new AbortController() : null;
       if(controller) genAbort = controller;
       var clearC = function(){ if(controller && genAbort === controller) genAbort = null; };
@@ -2081,13 +2224,114 @@
         if(gemClear) gemClear.style.display = '';
         if(kieClear) kieClear.style.display = '';
       } else {
-        var ph = pro ? 'Terisi otomatis — Pro' : 'Terkunci — aktifkan Pro untuk memakai API';
+        var ph = pro ? 'Terisi otomatis — Pro' : 'Lewat server — tanpa kunci sendiri (kuota gratis / Pro)';
         if(gemInp){ gemInp.value = ''; gemInp.disabled = true; gemInp.readOnly = true; gemInp.placeholder = ph; }
         if(kieInp){ kieInp.value = ''; kieInp.disabled = true; kieInp.readOnly = true; kieInp.placeholder = ph; }
         if(gemClear) gemClear.style.display = 'none';
         if(kieClear) kieClear.style.display = 'none';
       }
+      /* Peran berubah → bingkai avatar ikut peran yang baru. */
+      applyProfile();
+      renderQuota();
     }
+
+    /* ---------- Kuota gratis: 10 pemakaian AI per 3 hari ----------
+       Pengguna gratis BOLEH memakai mesin AI (Gemini & GPT-6.2 Sol)
+       lewat server selama kuotanya masih ada. Satu balasan chat AI dan
+       satu pembuatan aplikasi AI masing-masing dihitung 1 pemakaian;
+       Generator Lokal tidak memakai API, tidak dihitung, tanpa batas.
+       Jendela kuota berjalan 3 hari dari pemakaian periode pertama —
+       BUKAN reset tengah malam: begitu 3 hari berlalu, kuota kembali
+       penuh. Dihitung hanya untuk pemakaian yang BERHASIL (permintaan
+       yang gagal / server belum aktif tidak mengurangi kuota).
+       Penghitung disimpan di browser ini (localStorage); server nanti
+       menegakkan batas yang sama dari sisinya. Pengguna Pro dan
+       developer tidak pernah dihitung — tanpa batas. */
+    var FREE_LIMIT = 10;
+    var FREE_PERIOD_MS = 3 * 24 * 60 * 60 * 1000;
+    var QUOTA_STORAGE = 'farvis-ai-quota-v1';
+    var quotaState = { start: 0, used: 0 };
+    function saveQuota(){ storageSet(QUOTA_STORAGE, JSON.stringify(quotaState)); }
+    function loadQuota(){
+      try {
+        var q = JSON.parse(storageGet(QUOTA_STORAGE) || 'null');
+        if(q && typeof q.start === 'number' && q.start > 0) quotaState = { start: q.start, used: Math.max(0, q.used | 0) };
+      } catch(e) {}
+      quotaRefresh();
+    }
+    function quotaRefresh(){
+      if(!quotaState.start){
+        quotaState = { start: Date.now(), used: Math.max(0, quotaState.used | 0) };
+        saveQuota();
+        return;
+      }
+      var now = Date.now();
+      if(now - quotaState.start >= FREE_PERIOD_MS){
+        var steps = Math.floor((now - quotaState.start) / FREE_PERIOD_MS);
+        quotaState.start += steps * FREE_PERIOD_MS;
+        quotaState.used = 0;
+        saveQuota();
+      }
+    }
+    function isFreeUser(){ return !isDeveloper() && !isProUser(); }
+    function quotaRemaining(){
+      if(!isFreeUser()) return Infinity;
+      quotaRefresh();
+      return Math.max(0, FREE_LIMIT - quotaState.used);
+    }
+    /* Hitung mundur reset berikutnya, mis. "2 hari 4 jam". */
+    function quotaResetText(){
+      quotaRefresh();
+      var ms = Math.max(0, quotaState.start + FREE_PERIOD_MS - Date.now());
+      var mins = Math.ceil(ms / 60000);
+      var d = Math.floor(mins / 1440), h = Math.floor((mins % 1440) / 60), m = mins % 60;
+      if(d > 0) return d + ' hari ' + h + ' jam';
+      if(h > 0) return h + ' jam ' + m + ' menit';
+      return m + ' menit';
+    }
+    /* Bolehkah permintaan AI berikutnya lewat server? Pro: selalu.
+       Gratis: selama kuota masih ada. Developer: tidak (kunci sendiri). */
+    function usesServerAI(){ return isProMode() || (isFreeUser() && quotaRemaining() > 0); }
+    function consumeQuota(){
+      if(!isFreeUser()) return;
+      quotaRefresh();
+      quotaState.used = Math.min(FREE_LIMIT, quotaState.used + 1);
+      saveQuota();
+      renderQuota();
+      refreshApiAlert();
+    }
+    function renderQuota(){
+      var line = $('quotaLine'), pq = $('proQuotaLine');
+      if(isDeveloper()){
+        if(line){ line.style.display = ''; line.className = 'quota-line'; line.textContent = 'Developer — pemakaian AI tanpa batas'; }
+        if(pq) pq.style.display = 'none';
+        return;
+      }
+      if(isProUser()){
+        if(line){ line.style.display = ''; line.className = 'quota-line'; line.textContent = 'Pro aktif — pemakaian AI tanpa batas'; }
+        if(pq){ pq.style.display = ''; pq.className = 'api-status ok'; pq.textContent = 'Pro aktif — pemakaian AI tanpa batas, tidak memakai kuota gratis.'; }
+        return;
+      }
+      var rem = quotaRemaining();
+      var cd = quotaResetText();
+      if(line){
+        line.style.display = '';
+        line.className = 'quota-line' + (rem <= 0 ? ' out' : '');
+        line.textContent = rem > 0
+          ? 'Gratis: ' + rem + '/' + FREE_LIMIT + ' pemakaian AI tersisa · kembali penuh dalam ' + cd
+          : 'Kuota gratis habis · kembali dalam ' + cd + ' — aktifkan Pro untuk tanpa batas';
+      }
+      if(pq){
+        pq.style.display = '';
+        pq.className = 'api-status' + (rem > 0 ? ' ok' : '');
+        pq.textContent = rem > 0
+          ? 'Kuota gratis: ' + rem + ' dari ' + FREE_LIMIT + ' pemakaian AI tersisa (per 3 hari) · kembali penuh dalam ' + cd + '. Generator Lokal selalu gratis tanpa batas.'
+          : 'Kuota gratis habis — kembali penuh dalam ' + cd + '. Aktifkan Pro di bawah ini untuk pemakaian AI tanpa batas, atau pakai Generator Lokal yang selalu gratis.';
+      }
+    }
+    loadQuota();
+    /* Hitung mundur tetap segar selama halaman terbuka. */
+    setInterval(function(){ renderQuota(); }, 60000);
 
     /* ---------- Pembersihan sekali jalan: model lokal versi lama ----------
        Mesin lokal Farvis AI (Qwen/WebLLM, ±2 GB) sudah dihapus dari
@@ -2289,24 +2533,34 @@
       var gemShort = $('geminiShortStatus');
       /* Peran selain developer: kunci API dikunci dari halaman ini.
          Pro → "Terisi otomatis — Pro" (server yang memegang kunci);
-         gratis → terkunci, mesin AI perlu Pro. */
+         gratis → mesin AI lewat server selama kuota 3 hari masih ada. */
       if(!isDeveloper()){
         var proOn = isProUser();
-        if(gemShort) gemShort.textContent = proOn ? 'Terisi otomatis — Pro' : 'Terkunci — perlu Pro';
+        var remQ = quotaRemaining();
+        var shortTxt = proOn ? 'Terisi otomatis — Pro' : (remQ > 0 ? 'Gratis via server — ' + remQ + '/' + FREE_LIMIT : 'Kuota gratis habis');
+        if(gemShort) gemShort.textContent = shortTxt;
         var kieShortR = $('kieShortStatus');
-        if(kieShortR) kieShortR.textContent = proOn ? 'Terisi otomatis — Pro' : 'Terkunci — perlu Pro';
+        if(kieShortR) kieShortR.textContent = shortTxt;
         if(proOn){
           if(model === KIE_MODEL) badge.textContent = 'Mesin aktif: GPT-6.2 Sol — Pro (via server)';
           else if(model !== 'local') badge.textContent = 'Mesin aktif: Gemini (' + model + ') — Pro (via server)';
           else badge.textContent = 'Mesin aktif: Generator Lokal';
           if(status){ status.textContent = 'Terisi otomatis — Pro: kunci Gemini dikelola server, tersembunyi & terkunci.'; status.className = 'api-status ok'; }
           if(kieStatus){ kieStatus.textContent = 'Terisi otomatis — Pro: kunci GPT-6.2 Sol dikelola server, tersembunyi & terkunci.'; kieStatus.className = 'api-status ok'; }
+        } else if(model === 'local'){
+          badge.textContent = 'Mesin aktif: Generator Lokal';
+          if(status){ status.textContent = 'Generator Lokal selalu gratis tanpa batas. Mesin AI (Gemini) berjalan lewat server memakai kuota gratis — ' + remQ + ' dari ' + FREE_LIMIT + ' pemakaian tersisa.'; status.className = 'api-status'; }
+          if(kieStatus){ kieStatus.textContent = 'Mesin AI (GPT-6.2 Sol) berjalan lewat server memakai kuota gratis — ' + remQ + ' dari ' + FREE_LIMIT + ' pemakaian tersisa.'; kieStatus.className = 'api-status'; }
+        } else if(remQ > 0){
+          badge.textContent = 'Mesin aktif: ' + (model === KIE_MODEL ? 'GPT-6.2 Sol' : 'Gemini (' + model + ')') + ' — via server (gratis ' + remQ + '/' + FREE_LIMIT + ')';
+          if(status){ status.textContent = 'Kuota gratis: Gemini berjalan lewat server, tanpa kunci sendiri — ' + remQ + ' dari ' + FREE_LIMIT + ' pemakaian tersisa (per 3 hari).'; status.className = 'api-status ok'; }
+          if(kieStatus){ kieStatus.textContent = 'Kuota gratis: GPT-6.2 Sol berjalan lewat server, tanpa kunci sendiri — ' + remQ + ' dari ' + FREE_LIMIT + ' pemakaian tersisa (per 3 hari).'; status.className = 'api-status ok'; }
         } else {
-          if(model === 'local') badge.textContent = 'Mesin aktif: Generator Lokal';
-          else badge.textContent = 'Mesin aktif: ' + (model === KIE_MODEL ? 'GPT-6.2 Sol' : 'Gemini (' + model + ')') + ' — perlu Pro';
-          if(status){ status.textContent = 'Terkunci — kunci API hanya untuk developer. Aktifkan Pro di bagian PRO untuk memakai Gemini lewat server, tanpa kunci sendiri.'; status.className = 'api-status'; }
-          if(kieStatus){ kieStatus.textContent = 'Terkunci — aktifkan Pro di bagian PRO untuk memakai GPT-6.2 Sol lewat server, tanpa kunci sendiri.'; kieStatus.className = 'api-status'; }
+          badge.textContent = 'Mesin aktif: ' + (model === KIE_MODEL ? 'GPT-6.2 Sol' : 'Gemini (' + model + ')') + ' — kuota gratis habis';
+          if(status){ status.textContent = 'Kuota gratis habis — kembali penuh dalam ' + quotaResetText() + '. Aktifkan Pro di bagian PRO untuk tanpa batas, atau pakai Generator Lokal.'; status.className = 'api-status'; }
+          if(kieStatus){ kieStatus.textContent = 'Kuota gratis habis — kembali penuh dalam ' + quotaResetText() + '. Aktifkan Pro di bagian PRO untuk tanpa batas, atau pakai Generator Lokal.'; kieStatus.className = 'api-status'; }
         }
+        renderQuota();
         return;
       }
       if(gemShort) gemShort.textContent = key.length > 10 ? 'Kunci tersimpan' : 'Belum diisi';
@@ -3260,18 +3514,20 @@
       var el = $('apiAlert');
       if(!el) return;
       /* Peran: Pro tidak pernah diganggu notifikasi kunci (kuncinya di
-         server); gratis + model AI dipilih → notifikasi khusus Pro;
-         gratis + Generator Lokal → tidak ada notifikasi. Developer
-         memakai alur kunci sendiri di bawah. */
+         server); gratis + kuota masih ada → mesin AI jalan lewat server,
+         tidak ada notifikasi; gratis + kuota habis + model AI dipilih →
+         notifikasi batas gratis; gratis + Generator Lokal → tidak ada
+         notifikasi. Developer memakai alur kunci sendiri di bawah. */
       if(!isDeveloper()){
         if(isProUser()){ apiAlertState = ''; el.style.display = 'none'; return; }
         var mFree = $('modelSelect') ? $('modelSelect').value : 'local';
         if(mFree === 'local'){ apiAlertState = ''; el.style.display = 'none'; return; }
-        apiAlertState = 'nopro';
-        if(apiAlertDismissed === 'nopro'){ el.style.display = 'none'; return; }
-        el.className = 'api-alert';
-        $('apiAlertTitle').textContent = 'Fitur API khusus Pro';
-        $('apiAlertText').textContent = 'Model AI (Gemini / GPT-6.2 Sol) hanya untuk pengguna Pro dan developer. Pengguna gratis memakai Generator Lokal. Aktifkan Pro lewat menu garis tiga (bagian PRO) — hubungi developer di WhatsApp untuk membeli kode akses.';
+        if(quotaRemaining() > 0){ apiAlertState = ''; el.style.display = 'none'; return; }
+        apiAlertState = 'quotaout';
+        if(apiAlertDismissed === 'quotaout'){ el.style.display = 'none'; return; }
+        el.className = 'api-alert exhausted';
+        $('apiAlertTitle').textContent = 'Batas gratis habis';
+        $('apiAlertText').textContent = 'Kuota gratis 10 pemakaian AI per 3 hari sudah habis — kuota gratis kembali dalam ' + quotaResetText() + '. Aktifkan Pro untuk pemakaian AI tanpa batas, atau pakai Generator Lokal yang selalu gratis.';
         $('apiAlertAction').textContent = 'Aktifkan Pro';
         el.style.display = 'flex';
         return;
@@ -3391,8 +3647,8 @@
     }
     var CHAT_INSTR = 'Kamu adalah FARVIS AI, asisten ramah berbahasa Indonesia di dalam website pembuat aplikasi. IDENTITASMU SELALU "Farvis AI", apa pun mesin yang sedang menjalankanmu: JANGAN PERNAH memperkenalkan diri atau menyebut dirimu sebagai GPT, ChatGPT, Gemini, Google AI, atau nama model/perusahaan lain. Kalau pengguna bertanya siapa kamu atau model apa kamu, jawab bahwa kamu adalah Farvis AI. Pengguna sedang MENGOBROL, bukan meminta dibuatkan aplikasi. Bersama pesan ini dilampirkan STATUS APLIKASI SAAT INI dan RIWAYAT OBROLAN SEBELUMNYA — kamu BISA melihat jawabanmu sendiri sebelumnya, jadi gunakan konteks itu: kalau pengguna bertanya tentang hal yang sudah dibahas atau aplikasi yang baru dibuat (misalnya memakai kata "itu" atau "yang tadi"), jawab langsung berdasarkan konteks tersebut. JANGAN menjawab bingung, JANGAN mengaku tidak tahu yang mana, dan JANGAN meminta pengguna mengirim ulang penjelasan yang sudah ada di riwayat. Jawab singkat, jelas, dan membantu dalam bahasa Indonesia. JANGAN membuat kode HTML atau aplikasi dalam jawaban ini.';
     function geminiChat(promptText, imgData){
-      /* Pengguna Pro: obrolan Gemini lewat server Pro (kunci di server). */
-      if(isProMode()) return proChat('gemini', promptText, imgData);
+      /* Pro & gratis berkuota: obrolan Gemini lewat server (kunci di server). */
+      if(usesServerAI()) return proChat('gemini', promptText, imgData);
       var key = getApiKey();
       var model = $('modelSelect').value;
       var userLine = 'Pesan terbaru pengguna: ' + promptText;
@@ -3537,8 +3793,8 @@
       return pump();
     }
     function geminiGenerate(promptText, isRevise, imgData, onRetry, onLive, onLiveReset){
-      /* Pengguna Pro: pembuatan Gemini lewat server Pro (kunci di server). */
-      if(isProMode()){
+      /* Pro & gratis berkuota: pembuatan Gemini lewat server (kunci di server). */
+      if(usesServerAI()){
         if(onLiveReset) onLiveReset();
         return proGenerate('gemini', promptText, isRevise, imgData, onLive);
       }
@@ -3772,8 +4028,8 @@
       });
     }
     function kieChat(promptText, imgData){
-      /* Pengguna Pro: obrolan GPT-6.2 Sol lewat server Pro (kunci di server). */
-      if(isProMode()) return proChat('kie', promptText, imgData);
+      /* Pro & gratis berkuota: obrolan GPT-6.2 Sol lewat server (kunci di server). */
+      if(usesServerAI()) return proChat('kie', promptText, imgData);
       var userLine = 'Pesan terbaru pengguna: ' + promptText;
       /* Analisis gambar: gambar diteruskan ke kieRequest sebagai part
          input_image — plumbing yang sama dengan jalur pembuatan aplikasi. */
@@ -3785,8 +4041,8 @@
       });
     }
     function kieGenerate(promptText, isRevise, imgData, onProgress, onLive){
-      /* Pengguna Pro: pembuatan GPT-6.2 Sol lewat server Pro (kunci di server). */
-      if(isProMode()) return proGenerate('kie', promptText, isRevise, imgData, onLive);
+      /* Pro & gratis berkuota: pembuatan GPT-6.2 Sol lewat server (kunci di server). */
+      if(usesServerAI()) return proGenerate('kie', promptText, isRevise, imgData, onLive);
       var instr = 'Kamu adalah FARVIS AI, pembuat aplikasi web profesional. Buat SATU file HTML lengkap (<!DOCTYPE html> sampai </html>) yang utuh, mandiri (CSS dan JavaScript di dalam file yang sama), berbahasa Indonesia, tampil bagus di layar HP, dan semua tombol/fitur benar-benar berfungsi. Balas HANYA dengan kode HTML-nya saja: tanpa penjelasan, tanpa markdown, tanpa ```.';
       var user = isRevise
         ? 'Revisi aplikasi berikut sesuai perintah. ' + REVISE_RULES + '\nPerintah revisi: ' + promptText + '\n\nKode aplikasi sekarang:\n' + currentCode()
@@ -3901,19 +4157,21 @@
         var answerCloud = function(){
           var kieMode = $('modelSelect').value === KIE_MODEL;
           var engName = kieMode ? 'GPT-6.2 Sol' : 'Gemini (' + $('modelSelect').value + ')';
-          /* Gerbang peran: pengguna GRATIS (bukan developer, bukan Pro)
-             tidak memakai mesin AI sama sekali — hanya Generator Lokal.
-             Pesannya jelas soal Pro, bukan soal kunci API. */
+          /* Gerbang kuota: pengguna GRATIS boleh memakai mesin AI lewat
+             server selama kuota 3 harinya masih ada. Kuota habis →
+             pemakaian AI diblokir dengan ajakan upgrade yang jelas —
+             tidak pernah dialihkan diam-diam ke Generator Lokal. */
           var devU = isDeveloper();
           var proU = isProMode();
-          if(!devU && !proU){
+          if(!devU && !proU && quotaRemaining() <= 0){
             addMsg('bot',
-              '<p>Model yang aktif sekarang <b>' + escHtml(engName) + '</b> — mesin AI hanya untuk <b>pengguna Pro</b> dan developer, dan akun ini belum Pro, jadi mesin ini belum bisa menjawab' + (imgData ? ' dan gambar yang dilampirkan belum bisa dianalisis' : '') + '.</p>' +
-              '<p>Aktifkan Pro lewat tombol di bawah (masukkan kode akses dari developer), beli kodenya lewat WhatsApp, atau ganti model ke <b>Generator Lokal</b> untuk jawaban Otak Lokal.</p>',
+              '<p><b>Batas gratis hari ini habis — lanjutkan dengan Pro.</b></p>' +
+              '<p>Kuota gratis akun ini (10 pemakaian AI per 3 hari) sudah habis, jadi <b>' + escHtml(engName) + '</b> belum bisa menjawab' + (imgData ? ' dan gambar yang dilampirkan belum bisa dianalisis' : '') + '. Kuota gratis kembali dalam <b>' + quotaResetText() + '</b>. Dengan Pro, mesin AI bisa dipakai tanpa batas lewat server.</p>' +
+              '<p>Sambil menunggu, <b>Generator Lokal</b> tetap bisa dipakai gratis tanpa batas.</p>',
               [
                 { label: 'Aktifkan Pro', solid: true, fn: function(){ openDrawer(); var pi = $('proCodeInput'); if(pi) pi.focus(); } },
-                { label: 'Beli Pro via WhatsApp', fn: function(){ window.open(PRO_WA_URL, '_blank'); } },
-                { label: 'Ganti ke Generator Lokal', fn: function(){
+                { label: 'Hubungi saya di WhatsApp', fn: function(){ window.open(PRO_WA_URL, '_blank'); } },
+                { label: 'Pakai Generator Lokal', fn: function(){
                     $('modelSelect').value = 'local';
                     updateEngineBadge(); renderUsage(); renderKieUsage(); refreshApiAlert(); scheduleAutoSave();
                     if(imgData) noVisionMessage(); else localChatAnswer();
@@ -3922,7 +4180,8 @@
             refreshApiAlert();
             return;
           }
-          var keyOk = proU ? true : (kieMode ? getKieKey().length > 10 : (getApiKey().length > 10 && !quotaExhausted()));
+          var serverU = proU || (!devU && quotaRemaining() > 0);
+          var keyOk = serverU ? true : (kieMode ? getKieKey().length > 10 : (getApiKey().length > 10 && !quotaExhausted()));
           if(!keyOk){
             var whyNoKey = kieMode
               ? 'kunci GPT-6.2 Sol belum diisi'
@@ -3945,6 +4204,9 @@
           (kieMode ? kieChat(genText, imgData) : geminiChat(genText, imgData)).then(function(reply){
             if(chatStopHandled) return;
             chatDone('<p>' + escHtml(reply).replace(/\n/g, '<br>') + '</p>');
+            /* Satu balasan chat AI = 1 pemakaian kuota gratis. */
+            consumeQuota();
+            updateEngineBadge();
           }).catch(function(err){
             if(chatStopHandled) return;
             var emsg = (err && err.message) ? err.message : String(err);
@@ -4478,9 +4740,10 @@
       var isKie = selModel === KIE_MODEL;
       var keyNow = isKie ? getKieKey() : getApiKey();
       var wantGemini = selModel !== 'local';
-      /* Pengguna Pro memakai mesin AI lewat server — tanpa kunci lokal. */
-      var proModeGen = isProMode();
-      var useGemini = wantGemini && (proModeGen || keyNow.length > 10);
+      /* Pro & gratis berkuota memakai mesin AI lewat server — tanpa kunci lokal. */
+      var serverGen = usesServerAI();
+      var useGemini = wantGemini && (serverGen || keyNow.length > 10);
+      var quotaCounted = false;
       var finish = function(code, name, note, engine, qaDone){
         if(stopRequested || genStoppedHandled) return;
         if(genState && genState.revealed < 2){ setTimeout(function(){ finish(code, name, note, engine, qaDone); }, 300); return; }
@@ -4491,6 +4754,9 @@
            memperbaikinya sendiri 1× lalu diuji ulang. Generator Lokal
            dikecualikan sesuai perintah Bos (ia hanya template). */
         var isAI = !/^Generator Lokal/.test(engine || '');
+        /* Satu pembuatan aplikasi AI = 1 pemakaian kuota gratis,
+           dihitung sekali begitu kode AI pertama berhasil diterima. */
+        if(isAI && !quotaCounted){ quotaCounted = true; consumeQuota(); updateEngineBadge(); }
         if(isAI && !qaDone){
           stopChatFileProgress();
           stopGenProgress();
@@ -4578,7 +4844,7 @@
         var row = document.createElement('div'); row.className = 'acts';
         var p1 = document.createElement('button'); p1.className = 'mini-btn solid'; p1.textContent = 'Aktifkan Pro';
         p1.onclick = function(){ openDrawer(); var pi = $('proCodeInput'); if(pi) pi.focus(); };
-        var p2 = document.createElement('button'); p2.className = 'mini-btn'; p2.textContent = 'Beli Pro via WhatsApp';
+        var p2 = document.createElement('button'); p2.className = 'mini-btn'; p2.textContent = 'Hubungi saya di WhatsApp';
         p2.onclick = function(){ window.open(PRO_WA_URL, '_blank'); };
         var p3 = document.createElement('button'); p3.className = 'mini-btn'; p3.textContent = 'Pakai Generator Lokal';
         p3.onclick = function(){
@@ -4608,7 +4874,7 @@
         typing.appendChild(row);
         scheduleAutoSave();
       };
-      if(useGemini && !proModeGen && !isKie && quotaExhausted()){
+      if(useGemini && !serverGen && !isKie && quotaExhausted()){
         stopChatFileProgress();
         stopGenProgress();
         endLiveGen();
@@ -4688,8 +4954,8 @@
         endLiveGen();
         setBusy(false);
         clearPendingGen();
-        if(!proModeGen && !isDeveloper()){
-          typing.innerHTML = '<p>Model <b>' + (isKie ? 'GPT-6.2 Sol' : 'Gemini') + '</b> dipilih, tapi mesin AI hanya untuk <b>pengguna Pro</b> dan developer — akun ini belum Pro, jadi aplikasinya belum dibuat dan saya tidak mengalihkan diam-diam ke Generator Lokal.</p><p>Aktifkan Pro dengan kode akses dari developer (tombol di bawah), beli kodenya lewat WhatsApp, atau pilih sendiri memakai Generator Lokal:</p>';
+        if(isFreeUser()){
+          typing.innerHTML = '<p><b>Batas gratis hari ini habis — lanjutkan dengan Pro.</b></p><p>Model <b>' + (isKie ? 'GPT-6.2 Sol' : 'Gemini') + '</b> dipilih, tapi kuota gratis akun ini (10 pemakaian AI per 3 hari) sudah habis, jadi aplikasinya belum dibuat dan saya tidak mengalihkan diam-diam ke Generator Lokal. Kuota gratis kembali dalam <b>' + quotaResetText() + '</b>.</p><p>Aktifkan Pro dengan kode akses dari developer (tombol di bawah), hubungi saya di WhatsApp untuk membeli kodenya, atau pilih sendiri memakai Generator Lokal:</p>';
           offerProFallback();
           refreshApiAlert();
           return;
@@ -4843,9 +5109,9 @@
       $('apiAlert').style.display = 'none';
     });
     $('apiAlertAction').addEventListener('click', function(){
-      if(apiAlertState === 'nopro'){
+      if(apiAlertState === 'quotaout' || apiAlertState === 'nopro'){
         openDrawer();
-        apiAlertDismissed = 'nopro';
+        apiAlertDismissed = apiAlertState;
         $('apiAlert').style.display = 'none';
         var pi = $('proCodeInput');
         if(pi) pi.focus();
