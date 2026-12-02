@@ -160,6 +160,27 @@
       .stand-neck{ width:64px; height:44px; background:linear-gradient(180deg,#17181c,#0a0a0c); clip-path:polygon(18% 0, 82% 0, 100% 100%, 0 100%); }
       .stand-base{ width:190px; height:10px; border-radius:6px 6px 10px 10px; background:linear-gradient(180deg,#23242a,#0c0c0f); box-shadow:0 6px 14px rgba(0,0,0,.35); }
 
+      /* ---- Bingkai miring (landscape 16:9) ---- */
+      /* Saat pratinjau dimiringkan, poni/lubang kamera pindah ke sisi kiri
+         dan indikator home ke sisi kanan, seperti HP sungguhan yang
+         diputar menyamping. */
+      .phone.landscape .phone-notch{
+        top:50%; left:10px; right:auto; transform:translateY(-50%);
+        width:26px; height:min(110px, 42%);
+      }
+      .phone.landscape.frame-punch .phone-notch{
+        width:12px; height:12px; left:9px; top:50%; transform:translateY(-50%);
+      }
+      .phone.landscape .phone-home{
+        bottom:auto; top:50%; right:4px; left:auto; transform:translateY(-50%);
+        width:4.5px; height:120px;
+      }
+      .phone.landscape.frame-se{ padding:12px 54px; }
+      .phone.landscape.frame-se .phone-homebtn{
+        left:auto; right:8px; top:50%; bottom:auto; transform:translateY(-50%);
+      }
+      .tool-btn.on{ color:#7dd3fc; border-color:rgba(125,211,248,.55); background:rgba(56,189,248,.12); }
+
       /* ---------- Pemilih perangkat (daftar dua baris) ---------- */
       .device-picker{ position:relative; }
       .device-btn{
@@ -487,6 +508,10 @@
                   <button type="button" class="device-item" role="option" aria-selected="false" data-w="1920" data-h="1080" data-frame="desktop"><span class="d-name">Desktop</span><span class="d-spec">Full HD · 1920 × 1080</span></button>
                 </div>
               </div>
+              <button class="tool-btn" id="btnRotatePreview" type="button" aria-pressed="false" title="Putar pratinjau ke miring (landscape 16:9)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="13" height="10" rx="2"/><path d="M20 9a4.5 4.5 0 0 1 1.5 3.3A4.5 4.5 0 0 1 17 16.5"/><polyline points="17 13.5 17 16.5 14 16.5"/></svg>
+                Miring 16:9
+              </button>
               <label class="tool-btn">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
                 <select id="pageSelect" aria-label="Pilih halaman">
@@ -2636,6 +2661,10 @@
        maupun besar: tidak nge-zoom, tidak terpotong kanan/bawah, tidak
        overflow. */
     var deviceW = 393, deviceH = 852;
+    /* Mode miring (landscape 16:9): bingkai perangkat diputar menyamping
+       supaya aplikasi/game bisa dites dalam tampilan landscape di HP. */
+    var previewLandscape = false;
+    try { previewLandscape = storageGet('farvis-ai-preview-landscape') === '1'; } catch(e) {}
     /* Ukur tinggi asli topbar, bar tab, dan viewport yang terlihat, lalu
        simpan sebagai variabel CSS — dipakai layout sepenuh-layar tab
        Chat (dan fitPhone) supaya pas di semua ukuran HP. */
@@ -2679,10 +2708,17 @@
       var availH = window.innerHeight - overhead;
       if(availW < 200) availW = 200;
       if(availH < 260) availH = 260;
-      var scale = Math.min(1, (availW - chromeW) / deviceW, (availH - chromeH - extraH) / deviceH);
+      /* Saat miring, lebar/tinggi perangkat dan bezel-nya ditukar — frame
+         yang sama tampil menyamping (landscape). */
+      var effW = previewLandscape ? deviceH : deviceW;
+      var effH = previewLandscape ? deviceW : deviceH;
+      var effChromeW = previewLandscape ? chromeH : chromeW;
+      var effChromeH = previewLandscape ? chromeW : chromeH;
+      var effExtraH = previewLandscape ? 0 : extraH;
+      var scale = Math.min(1, (availW - effChromeW) / effW, (availH - effChromeH - effExtraH) / effH);
       if(!(scale > 0.1)) scale = 0.1;
-      document.documentElement.style.setProperty('--phone-w', Math.round(deviceW * scale + chromeW) + 'px');
-      document.documentElement.style.setProperty('--phone-h', Math.round(deviceH * scale) + 'px');
+      document.documentElement.style.setProperty('--phone-w', Math.round(effW * scale + effChromeW) + 'px');
+      document.documentElement.style.setProperty('--phone-h', Math.round(effH * scale) + 'px');
     }
     function renderPreview(){ if(!versions.length) return; $('previewFrame').srcdoc = currentCode(); }
     function reloadPreview(){
@@ -5443,6 +5479,13 @@
       deviceW = parseInt(item.getAttribute('data-w'), 10) || 393;
       deviceH = parseInt(item.getAttribute('data-h'), 10) || 852;
       $('phoneFrame').className = 'phone frame-' + (item.getAttribute('data-frame') || 'island');
+      /* Desktop sudah 16:9 — matikan mode miring bila sedang aktif. */
+      if((item.getAttribute('data-frame') || 'island') === 'desktop' && previewLandscape){
+        previewLandscape = false;
+        try { storageSet('farvis-ai-preview-landscape', '0'); } catch(e) {}
+      }
+      syncLandscapeFrame();
+      syncRotateBtn();
       $('deviceBtnName').textContent = item.querySelector('.d-name').textContent;
       var items = deviceMenu.querySelectorAll('.device-item');
       for(var i = 0; i < items.length; i++){
@@ -5452,6 +5495,26 @@
       }
       fitPhone();
     }
+    function syncRotateBtn(){
+      var b = $('btnRotatePreview');
+      if(!b) return;
+      b.setAttribute('aria-pressed', previewLandscape ? 'true' : 'false');
+      b.classList.toggle('on', previewLandscape);
+    }
+    function syncLandscapeFrame(){
+      var f = $('phoneFrame');
+      if(f) f.classList.toggle('landscape', previewLandscape);
+    }
+    function setPreviewLandscape(on, silent){
+      if(on && /frame-desktop/.test($('phoneFrame').className)){ toast('Desktop sudah 16:9 — tidak perlu dimiringkan'); return; }
+      previewLandscape = !!on;
+      try { storageSet('farvis-ai-preview-landscape', previewLandscape ? '1' : '0'); } catch(e) {}
+      syncLandscapeFrame();
+      syncRotateBtn();
+      fitPhone();
+      if(!silent) toast(previewLandscape ? 'Pratinjau miring 16:9 — putar HP-mu menyamping untuk layar penuh' : 'Pratinjau kembali tegak (portrait)');
+    }
+    $('btnRotatePreview').addEventListener('click', function(){ setPreviewLandscape(!previewLandscape); });
     $('deviceBtn').addEventListener('click', function(e){
       e.stopPropagation();
       if(deviceMenu.hidden){
@@ -5600,6 +5663,7 @@
     /* ---------- Init ---------- */
     fitLayout();
     fitPhone();
+    syncLandscapeFrame(); syncRotateBtn();
     window.addEventListener('resize', function(){ fitLayout(); fitPhone(); });
     window.addEventListener('orientationchange', function(){ setTimeout(function(){ fitLayout(); fitPhone(); }, 120); });
     if(window.visualViewport) window.visualViewport.addEventListener('resize', function(){ fitLayout(); fitPhone(); });
