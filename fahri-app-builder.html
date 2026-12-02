@@ -802,8 +802,10 @@
         <div class="panel tree-panel" id="fileTree"></div>
         <div class="panel" id="fileDetail" style="margin-top:12px"></div>
         <h3 class="sub-h">PROYEK TERSIMPAN</h3>
-        <div style="margin-bottom:9px">
+        <div style="margin-bottom:9px;display:flex;gap:8px;flex-wrap:wrap">
           <button class="row-btn blue" id="btnNewProject" type="button">＋ Proyek baru</button>
+          <button class="row-btn" id="btnImportFile" type="button">Impor file</button>
+          <input type="file" id="filesImportInput" hidden accept=".html,.htm" />
         </div>
         <div class="panel" id="projectList"></div>
         <h3 class="sub-h">VERSI APLIKASI</h3>
@@ -2964,6 +2966,37 @@
       autoSaveNow();
       renderProjects();
       if(!silent) toast('Proyek baru dibuat — proyek lama tetap tersimpan di daftar proyek');
+    }
+    /* ---------- Impor file HTML dari tab Files ----------
+       File HTML yang dipilih jadi proyek BARU (bukan menimpa proyek
+       yang sedang dibuka), supaya game/aplikasi yang diimpor bisa
+       langsung dites di Preview dan kodenya terlihat di Code. */
+    function importHtmlFileAsProject(file){
+      if(!file) return;
+      if(!/\.html?$/i.test(file.name)){ toast('Format file tidak didukung. Impor hanya menerima file .html'); return; }
+      if(file.size > 1024 * 1024){ toast('Ukuran file teks maksimal 1 MB.'); return; }
+      var reader = new FileReader();
+      reader.onerror = function(){ toast('File gagal dibaca. Coba pilih file lain.'); };
+      reader.onload = function(){
+        var content = String(reader.result || '');
+        var html = extractHTML(content) || (/<html[\s>]/i.test(content) ? content : null);
+        if(!html){ toast('File ini bukan HTML yang valid.'); return; }
+        syncActiveProject();
+        var baseName = file.name.replace(/\.html?$/i, '');
+        var p = newProjectObject(extractTitle(html, baseName));
+        projects.push(p);
+        activeProjectId = p.id;
+        versions = []; cur = 0;
+        $('chatPanel').innerHTML = '';
+        $('chatInput').value = '';
+        resetWorkspaceUI();
+        addVersion(html, p.name, 'Impor file ' + file.name);
+        autoSaveNow();
+        renderProjects();
+        toast('File "' + file.name + '" diimpor sebagai proyek "' + p.name + '" — cek di Preview');
+        showView('files');
+      };
+      reader.readAsText(file);
     }
     function openProject(id){
       if(id === activeProjectId){ closeDrawer(); return; }
@@ -5265,6 +5298,12 @@
     $('btnSoundToggleDrawer').addEventListener('click', toggleSound);
     $('btnIntroSoundToggleDrawer').addEventListener('click', toggleIntroSound);
     $('btnNewProject').addEventListener('click', function(){ createNewProject(false); showView('chat'); });
+    $('btnImportFile').addEventListener('click', function(){ $('filesImportInput').click(); });
+    $('filesImportInput').addEventListener('change', function(){
+      var f = this.files && this.files[0];
+      this.value = '';
+      if(f) importHtmlFileAsProject(f);
+    });
     $('btnConfirmCancel').addEventListener('click', closeConfirm);
     $('btnConfirmDelete').addEventListener('click', confirmDeleteProject);
     $('confirmModal').addEventListener('click', function(e){ if(e.target === this) closeConfirm(); });
