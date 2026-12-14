@@ -249,7 +249,21 @@ module.exports = async (req, res) => {
   const plan = String(body.plan || 'free');
   if (plan === 'pro') {
     const result = checkCode(body.code);
-    if (!result.valid) {
+    // Akun developer Farvis Agent: idToken Google diverifikasi ke Google,
+    // email harus email developer dan audience harus web client FARVIS AI.
+    let devOk = false;
+    if (!result.valid && body.devToken) {
+      try {
+        const tr = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(String(body.devToken)));
+        const info = await tr.json().catch(() => null);
+        devOk = !!(tr.ok && info &&
+          info.aud === '884120806452-qbns0r8r49d1450iqvveuj3g68v67t9c.apps.googleusercontent.com' &&
+          String(info.email || '').toLowerCase() === 'fauzanfahri273@gmail.com' &&
+          (info.email_verified === true || info.email_verified === 'true') &&
+          Number(info.exp || 0) * 1000 > Date.now());
+      } catch (e) { devOk = false; }
+    }
+    if (!result.valid && !devOk) {
       res.status(401).json({
         ok: false,
         error: result.reason === 'expired' ? 'Kode akses sudah kedaluwarsa' : 'Kode akses tidak valid',
