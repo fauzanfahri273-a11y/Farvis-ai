@@ -239,6 +239,23 @@ async function callKie(apiKey, instructions, userText, image) {
   throw new Error('GPT-6.2 Sol tidak mengembalikan jawaban.');
 }
 
+// Penghitung pemakaian server (v8.20, khusus terlihat developer):
+// tiap permintaan yang benar-benar dikirim ke Gemini dicatat ke
+// server otak Farvis, dipisah Flash Lite dan 3.8 Flash, reset
+// mengikuti hari kuota Google (tengah malam Pacific, ~15.00 WIB).
+async function recordGeminiUsage(model) {
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 1500);
+    await fetch('https://farvis-ai.cacing-io-fahri.workers.dev/gemini-usage/record', {
+      method: 'POST', signal: ctrl.signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model }),
+    }).catch(() => null);
+    clearTimeout(timer);
+  } catch (e) { /* penghitung gagal tidak boleh menggagalkan jawaban */ }
+}
+
 module.exports = async (req, res) => {
   res.setHeader('Content-Type', 'application/json');
   if (req.method !== 'POST') {
@@ -293,7 +310,13 @@ module.exports = async (req, res) => {
         res.status(500).json({ ok: false, error: 'Kunci API server belum diisi, hubungi developer.' });
         return;
       }
-      text = await callGemini(key, body.model, instructions, userText, body.image || null);
+      const geminiModel = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'].includes(body.model)
+        ? body.model : 'gemini-3.5-flash-lite';
+      try {
+        text = await callGemini(key, geminiModel, instructions, userText, body.image || null);
+      } finally {
+        await recordGeminiUsage(geminiModel);
+      }
     } else {
       res.status(400).json({ ok: false, error: 'Engine tidak dikenal.' });
       return;
@@ -307,7 +330,7 @@ module.exports = async (req, res) => {
        pesan asli dari penyedia. */
     msg = String(msg).replace(/Kie\.ai/gi, 'GPT-6.2 Sol').replace(/\bKie\b/g, 'GPT-6.2 Sol');
     if (status === 401 || status === 403) msg = 'Kunci API server bermasalah, hubungi developer.';
-    else if (status === 429) msg = 'Kuota API server habis, coba lagi nanti.';
+    else if (status === 429) msg = 'Kuota Gemini hari ini habis. Kuota reset sekitar pukul 15.00 WIB.';
     else if (status === 503) msg = 'Server AI sedang sibuk, coba lagi sebentar lagi.';
     else if (/insufficient|balance isn.t enough|top up/i.test(msg)) msg = 'Saldo kredit GPT-6.2 Sol habis — perlu top up, hubungi developer.';
     res.status(502).json({ ok: false, error: msg });
