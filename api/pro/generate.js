@@ -58,7 +58,7 @@ function rateLimited(req, bucket, maxPerMin) {
 // Hanya permintaan dari origin website yang dibatasi; APK tidak kena.
 // Penghitung persisten di otak Farvis (Cloudflare Durable Object),
 // cadangan lokal per instance bila otak tidak terjangkau.
-const WEB_ORIGIN = 'https://fauzanfahri273-a11y.github.io';
+const WEB_ORIGINS = ['https://fauzanfahri273-a11y.github.io', 'https://farvis-agent.pages.dev'];
 const WEB_DAILY_LIMIT = 3;
 const _webDay = new Map();
 function webDayKey(req) {
@@ -573,7 +573,7 @@ module.exports = async (req, res) => {
   // CORS: chat versi tes di website (GitHub Pages) memanggil server ini
   // dari browser; tanpa header ini browser memblokir respons (16 Des 2026).
   const origin = String((req.headers && req.headers.origin) || '');
-  if (origin === 'https://fauzanfahri273-a11y.github.io') {
+  if (WEB_ORIGINS.includes(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
@@ -640,7 +640,7 @@ module.exports = async (req, res) => {
   }
   // Chat tes website (gratis, dari origin website) dibatasi per hari;
   // APK dan model Pro tidak kena batas ini.
-  const isWebFreeChat = origin === WEB_ORIGIN && engine === 'gemini' && plan !== 'pro';
+  const isWebFreeChat = WEB_ORIGINS.includes(origin) && engine === 'gemini' && plan !== 'pro';
   let webClaim = null;
   if (isWebFreeChat) {
     webClaim = await webChatClaim(req);
