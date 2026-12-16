@@ -56,8 +56,8 @@ function rateLimited(req, bucket, maxPerMin) {
 // boleh mengirim WEB_DAILY_LIMIT pesan gratis per hari (per IP, hari
 // Asia/Jakarta) supaya kuota Gemini gratis tidak habis oleh chat tes.
 // Hanya permintaan dari origin website yang dibatasi; APK tidak kena.
-// Penghitung di Upstash Redis bila env-nya ada (akurat antar-instance),
-// kalau tidak, best-effort per instance serverless seperti rate limit.
+// Penghitung persisten di otak Farvis (Cloudflare Durable Object),
+// cadangan lokal per instance bila otak tidak terjangkau.
 const WEB_ORIGIN = 'https://fauzanfahri273-a11y.github.io';
 const WEB_DAILY_LIMIT = 3;
 const _webDay = new Map();
@@ -65,42 +65,39 @@ function webDayKey(req) {
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
   return 'farvis:webchat:' + day + ':' + clientIp(req);
 }
-function redisCfg() {
-  const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || '';
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || '';
-  return url && token ? { url: url.replace(/\/$/, ''), token } : null;
-}
-async function redisCmd(cmd) {
-  const cfg = redisCfg(); if (!cfg) return null;
-  const r = await fetch(cfg.url, {
-    method: 'POST',
-    headers: { Authorization: 'Bearer ' + cfg.token, 'Content-Type': 'application/json' },
-    body: JSON.stringify(cmd),
-  });
-  const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error('redis_' + r.status);
-  return d.result;
-}
-async function webChatUsed(req) {
-  const key = webDayKey(req);
+async function webChatCall(pathName, req) {
+  const ipHash = crypto.createHash('sha256').update(clientIp(req)).digest('hex');
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 2500);
   try {
-    const v = await redisCmd(['GET', key]);
-    if (v !== null && v !== undefined) return Number(v) || 0;
-  } catch (e) { /* jatuh ke penghitung lokal */ }
-  return _webDay.get(key) || 0;
+    const r = await fetch('https://farvis-ai.cacing-io-fahri.workers.dev' + pathName, {
+      method: 'POST', signal: ctrl.signal,
+      headers: { 'Content-Type': 'application/json',
+        ...(process.env.FARVIS_INTERNAL_SECRET
+          ? { 'x-farvis-internal': process.env.FARVIS_INTERNAL_SECRET } : {}) },
+      body: JSON.stringify({ ipHash, limit: WEB_DAILY_LIMIT }),
+    });
+    const d = await r.json().catch(() => null);
+    return r.ok && d && d.ok ? d : null;
+  } catch (e) { return null; } finally { clearTimeout(timer); }
 }
-async function webChatIncrement(req) {
+// Klaim satu jatah chat tes. Penghitung persisten di otak Farvis
+// (Cloudflare); bila tidak terjangkau, penghitung lokal per instance
+// jadi cadangan supaya batas tetap jalan sebisanya.
+async function webChatClaim(req) {
+  const d = await webChatCall('/web-chat/claim', req);
+  if (d) return { allowed: d.allowed !== false, used: d.used || 0, remaining: d.remaining || 0 };
   const key = webDayKey(req);
-  _webDay.set(key, (_webDay.get(key) || 0) + 1);
+  const used = _webDay.get(key) || 0;
+  if (used >= WEB_DAILY_LIMIT) return { allowed: false, used, remaining: 0 };
+  _webDay.set(key, used + 1);
   if (_webDay.size > 5000) _webDay.clear();
-  try {
-    const v = await redisCmd(['INCR', key]);
-    if (v !== null && v !== undefined) {
-      if (Number(v) === 1) await redisCmd(['EXPIRE', key, '172800']).catch(() => {});
-      return Number(v) || 0;
-    }
-  } catch (e) { /* penghitung lokal tetap jalan */ }
-  return _webDay.get(key) || 0;
+  return { allowed: true, used: used + 1, remaining: WEB_DAILY_LIMIT - used - 1 };
+}
+async function webChatRelease(req) {
+  const key = webDayKey(req);
+  _webDay.set(key, Math.max(0, (_webDay.get(key) || 0) - 1));
+  await webChatCall('/web-chat/release', req).catch(() => null);
 }
 function webChatInfo(used) {
   return { limit: WEB_DAILY_LIMIT, used, remaining: Math.max(0, WEB_DAILY_LIMIT - used) };
@@ -644,13 +641,14 @@ module.exports = async (req, res) => {
   // Chat tes website (gratis, dari origin website) dibatasi per hari;
   // APK dan model Pro tidak kena batas ini.
   const isWebFreeChat = origin === WEB_ORIGIN && engine === 'gemini' && plan !== 'pro';
+  let webClaim = null;
   if (isWebFreeChat) {
-    const used = await webChatUsed(req);
-    if (used >= WEB_DAILY_LIMIT) {
+    webClaim = await webChatClaim(req);
+    if (!webClaim.allowed) {
       res.status(429).json({
         ok: false,
         error: 'Batas chat gratis di website sudah habis. Unduh aplikasi Farvis Agent untuk melanjutkan.',
-        webChat: webChatInfo(used),
+        webChat: webChatInfo(webClaim.used),
       });
       return;
     }
@@ -731,9 +729,11 @@ module.exports = async (req, res) => {
       return;
     }
     const out = fallback ? { ok: true, text, fallback } : { ok: true, text };
-    if (isWebFreeChat) out.webChat = webChatInfo(await webChatIncrement(req));
+    if (isWebFreeChat && webClaim) out.webChat = webChatInfo(webClaim.used);
     res.status(200).json(out);
   } catch (e) {
+    // Jawaban gagal: jatah chat tes pengunjung dikembalikan.
+    if (isWebFreeChat && webClaim && webClaim.allowed) await webChatRelease(req);
     const status = e && e.status;
     let msg = (e && e.message) || 'AI server gagal.';
     /* Privasi: nama penyedia 'Kie' tidak boleh bocor ke pengguna — sebut
