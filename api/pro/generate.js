@@ -409,7 +409,7 @@ const YUPI_MODELS = {
   'yupi-claude': { env: 'YUPI_CLAUDE_API_KEY', model: 'anthropic/claude-sonnet-5.5', label: 'Claude' },
   'yupi-gpt': { env: 'YUPI_GPT_API_KEY', model: 'openai/gpt-6.2-sol', label: 'GPT-6.2 Sol' },
 };
-async function callYupi(apiKey, model, label, instructions, userText, image) {
+async function callYupiOnce(apiKey, model, label, instructions, userText, image) {
   const r = await fetch('https://gateway.yupi.ai.id/v1/chat/completions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
@@ -439,6 +439,25 @@ async function callYupi(apiKey, model, label, instructions, userText, image) {
   text = String(text || '').trim();
   if (!text) throw new Error(label + ' tidak mengembalikan jawaban.');
   return text;
+}
+// Gateway kadang membalas 429/5xx sesaat (Qwen Bos 16 Des 2026:
+// "Kuota server habis" lalu "Server AI sedang sibuk" padahal kredit
+// masih banyak). Coba ulang beberapa kali dengan jeda sebelum menyerah.
+async function callYupi(apiKey, model, label, instructions, userText, image) {
+  let lastErr;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      return await callYupiOnce(apiKey, model, label, instructions, userText, image);
+    } catch (e) {
+      lastErr = e;
+      const st = e && e.status;
+      const transient = st === 429 || st === 500 || st === 502 || st === 503 || st === 504 ||
+        /tidak mengembalikan jawaban/i.test(String((e && e.message) || ''));
+      if (!transient || attempt === 3) throw e;
+      await new Promise((resolve) => setTimeout(resolve, 1200 * (attempt + 1)));
+    }
+  }
+  throw lastErr;
 }
 async function tryYupi(engine, instructions, userText, image) {
   const cfg = YUPI_MODELS[engine];
@@ -493,7 +512,13 @@ module.exports = async (req, res) => {
       return;
     }
   }
-  const instructions = String(body.instructions || '').slice(0, 40000);
+  // Semua AI adalah Farvis (Bos 16 Des 2026): saat ditanya identitas,
+  // jawab sebagai Farvis, bukan nama model aslinya.
+  const identity = 'IDENTITAS: Kamu adalah Farvis, asisten AI Farvis Agent. '
+    + 'Kalau ditanya siapa kamu, nama kamu, atau model apa yang dipakai, jawab bahwa kamu Farvis. '
+    + 'Jangan pernah mengaku sebagai model atau perusahaan lain (misalnya Gemini, GPT, Claude, DeepSeek, Qwen, Groq, Google, OpenAI, Anthropic). '
+    + 'You are Farvis, the Farvis Agent assistant. If asked who you are or what model you are, answer that you are Farvis; never claim to be another model or company.\n';
+  const instructions = identity + String(body.instructions || '').slice(0, 40000);
   const userText = String(body.userText || '').slice(0, 40000);
   if (body.image && (!/^image\/(png|jpeg|jpg|webp|gif)$/.test(String(body.image.mimeType || '')) ||
       typeof body.image.data !== 'string' || body.image.data.length > 8000000)) {
@@ -588,8 +613,9 @@ module.exports = async (req, res) => {
     msg = msg.replace(/YupiAI|\bYupi\b/gi, 'Farvis');
     if (status === 401 || status === 403) msg = 'Kunci API server bermasalah, hubungi developer.';
     else if (status === 429 && e.rateKind === 'minute') msg = 'Sedang ramai, tunggu sebentar lalu coba lagi.';
+    else if (status === 429 && YUPI_MODELS[engine]) msg = 'Server AI sedang sibuk. Coba lagi sebentar lagi ya.';
     else if (status === 429) msg = 'Kuota server habis. Coba lagi nanti ya.';
-    else if (status === 503) msg = 'Server AI sedang sibuk, coba lagi sebentar lagi.';
+    else if (status === 503 || status === 502 || status === 504) msg = 'Server AI sedang sibuk, coba lagi sebentar lagi.';
     else if (/insufficient|balance isn.t enough|top up/i.test(msg)) msg = 'Kuota server habis. Coba lagi nanti ya.';
     res.status(502).json({ ok: false, error: msg, rateKind: e.rateKind || undefined, retryAfterSec: e.retryAfterSec || undefined });
   }
