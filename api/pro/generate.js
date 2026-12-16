@@ -291,7 +291,12 @@ async function callGroq(apiKey, instructions, userText, image) {
     body: JSON.stringify({
       model: image && image.data ? GROQ_VISION_MODEL : GROQ_MODEL,
       messages: [
-        { role: 'system', content: instructions },
+        // Vision Groq: batas token/menit gratis kecil dan tiap
+        // gambar dihitung 2.048 token, jadi instruksi dipadatkan
+        // agar satu panggilan tidak langsung kena 429.
+        { role: 'system', content: image && image.data
+          ? instructions.slice(0, 3500) + '\nBaca gambar sangat teliti termasuk tanda minus kecil, pangkat, akar, dan semua pilihan. Jawab pertama, lalu langkah singkat. Jangan sebut nama model/sumber.'
+          : instructions },
         { role: 'user', content: image && image.data ? [
           { type: 'text', text: userText },
           { type: 'image_url', image_url: { url: 'data:' + (image.mimeType || 'image/png') + ';base64,' + image.data } },
