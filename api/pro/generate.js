@@ -119,7 +119,7 @@ async function readBody(req, limit) {
   });
 }
 
-async function callGemini(apiKey, model, instructions, userText, image) {
+async function callGeminiOnce(apiKey, model, instructions, userText, image) {
   const allowed = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
   const m = allowed.includes(model) ? model : 'gemini-3.5-flash-lite';
   const parts = [{ text: instructions + '\n\n' + userText }];
@@ -128,24 +128,64 @@ async function callGemini(apiKey, model, instructions, userText, image) {
   }
   const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + m +
     ':generateContent?key=' + encodeURIComponent(apiKey);
-  const r = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ contents: [{ parts }] }),
-  });
+  // Gemini 3.8 Flash kadang menggantung >90 detik / membalas 503
+  // saat ramai (terbukti live 16 Des 2026 sore, sesudah reset kuota).
+  // Tanpa batas waktu, pengguna menunggu tanpa jawaban. Batasi 25
+  // detik per percobaan supaya bisa dicoba ulang / dialihkan.
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 25000);
+  let r;
+  try {
+    r = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts }] }),
+      signal: ctrl.signal,
+    });
+  } catch (e) {
+    const err = new Error('Gemini tidak membalas (timeout).');
+    err.status = 503;
+    err.transient = true;
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
   const data = await r.json().catch(() => null);
   if (!r.ok) {
     const msg = (data && data.error && data.error.message) || ('Gemini membalas error (' + r.status + ')');
     const err = new Error(msg);
     err.status = r.status;
+    err.transient = [500, 502, 503, 504].includes(r.status);
     throw err;
   }
   const text = (data && data.candidates || [])
     .flatMap((c) => (c.content && c.content.parts) || [])
     .map((p) => p.text || '')
     .join('');
-  if (!text) throw new Error('Gemini tidak mengembalikan jawaban.');
+  if (!text) {
+    const err = new Error('Gemini tidak mengembalikan jawaban.');
+    err.status = 503;
+    err.transient = true;
+    throw err;
+  }
   return text;
+}
+
+/* Panggil Gemini dengan coba-ulang untuk gangguan sesaat (503 /
+   timeout), bukan untuk kuota habis (429 tidak dicoba ulang supaya
+   tidak membakar kuota). */
+async function callGemini(apiKey, model, instructions, userText, image) {
+  let lastErr;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      return await callGeminiOnce(apiKey, model, instructions, userText, image);
+    } catch (e) {
+      lastErr = e;
+      if (!e.transient || attempt === 1) throw e;
+      await new Promise((res) => setTimeout(res, 1500));
+    }
+  }
+  throw lastErr;
 }
 
 /* Ekstrak teks jawaban dari respons Kie — tahan terhadap beberapa bentuk:
@@ -575,26 +615,30 @@ module.exports = async (req, res) => {
         text = await callGemini(key, geminiModel, instructions, userText, body.image || null);
       } catch (e) {
         const isQuota = e && (e.status === 429 || /quota|resource_exhausted|too many requests/i.test(String(e.message || '')));
-        if (isQuota) {
-          quotaExhausted = true;
-          await recordGeminiUsage(geminiModel, true);
+        if (isQuota) quotaExhausted = true;
+        if (isQuota) await recordGeminiUsage(geminiModel, true);
+        // Mode Gemini pilihan pengguna = 3.8 Flash. Model itu kadang
+        // 503/menggantung saat ramai walau kuota sudah reset
+        // (terbukti 16 Des 2026 sore). Supaya Gemini tetap bisa
+        // dipakai, alihkan ke Gemini Flash Lite (keluarga Gemini
+        // yang sama, kuota terpisah) dan tandai fallback-nya jujur.
+        if (geminiModel === 'gemini-3.8-flash' && (isQuota || e.transient)) {
+          text = await callGemini(key, 'gemini-3.5-flash-lite', instructions, userText, body.image || null);
+          fallback = 'gemini-flash-lite';
+          await recordGeminiUsage('gemini-3.5-flash-lite');
+        } else if (isQuota && geminiModel === 'gemini-3.5-flash-lite' && process.env.GROQ_API_KEY) {
           // Rantai Bos: OCR lokal Farvis + AI analisis gambar
           // (Gemini Flash Lite, atau vision Groq bila Gemini habis)
           // -> Farvis memeriksa/menentukan -> Groq teks membantu
-          // bila perlu. Hanya jalur bantuan Flash Lite; mode Gemini
-          // 3.8 pilihan pengguna tetap jujur kuota habis. Setelah
-          // reset, Flash Lite lagi karena Gemini dicoba duluan.
-          if (geminiModel === 'gemini-3.5-flash-lite' && process.env.GROQ_API_KEY) {
-            text = await tryGroq(instructions, userText, body.image || null);
-            fallback = body.image && body.image.data ? 'groq-vision' : 'groq';
-          } else {
-            throw e;
-          }
+          // bila perlu. Setelah reset, Flash Lite lagi karena
+          // Gemini dicoba duluan.
+          text = await tryGroq(instructions, userText, body.image || null);
+          fallback = body.image && body.image.data ? 'groq-vision' : 'groq';
         } else {
           throw e;
         }
       } finally {
-        if (!quotaExhausted) await recordGeminiUsage(geminiModel);
+        if (!quotaExhausted && !fallback) await recordGeminiUsage(geminiModel);
       }
     } else {
       res.status(400).json({ ok: false, error: 'Engine tidak dikenal.' });
