@@ -4,6 +4,8 @@
 //   atau JSON: [{"code":"KODE1","until":"2027-01-15"}]
 //   Kode tanpa tanggal = tidak pernah kedaluwarsa.
 //   Masa Premium: 1 / 2 / 3 bulan tergantung harga (harga diurus lewat WA).
+//   Plan: JSON {"code":"K","until":"2027-01-15","plan":2} atau sederhana "K:2027-01-15:2".
+//   Farvis Pro hanya plan 2/3 (Bos 16 Des 2026); kode lama tanpa plan = plan 1.
 // Balasan sukses: 200 {ok:true, until:"YYYY-MM-DD"|null}.
 // Kode salah: 401 {ok:false, error:"Kode akses tidak valid"}.
 // Kode kedaluwarsa: 401 {ok:false, error:"Kode akses sudah kedaluwarsa"}.
@@ -23,7 +25,7 @@ function parseCodes(raw) {
           if (!item || typeof item !== 'object') continue;
           const code = String(item.code || '').trim();
           if (!code) continue;
-          list.push({ code, until: item.until ? String(item.until).trim() : null });
+          list.push({ code, until: item.until ? String(item.until).trim() : null, plan: [1,2,3].includes(Number(item.plan)) ? Number(item.plan) : 1 });
         }
       }
     } catch (e) { /* format salah -> daftar kosong */ }
@@ -33,8 +35,13 @@ function parseCodes(raw) {
     const p = part.trim();
     if (!p) continue;
     const i = p.indexOf(':');
-    if (i === -1) list.push({ code: p, until: null });
-    else list.push({ code: p.slice(0, i).trim(), until: p.slice(i + 1).trim() || null });
+    if (i === -1) list.push({ code: p, until: null, plan: 1 });
+    else {
+      const rest = p.slice(i + 1).trim();
+      const j = rest.lastIndexOf(':');
+      const plan = j > 0 && [1,2,3].includes(Number(rest.slice(j + 1))) ? Number(rest.slice(j + 1)) : 1;
+      list.push({ code: p.slice(0, i).trim(), until: (j > 0 && plan !== 1 || (j > 0 && rest.slice(j + 1) === '1') ? rest.slice(0, j) : rest) || null, plan });
+    }
   }
   return list;
 }
@@ -52,7 +59,7 @@ function checkCode(code) {
       return { valid: false, reason: 'expired', until: entry.until };
     }
   }
-  return { valid: true, until: entry.until || null };
+  return { valid: true, until: entry.until || null, plan: entry.plan || 1, farvisPro: (entry.plan || 1) >= 2 };
 }
 
 async function readBody(req) {
@@ -90,5 +97,5 @@ module.exports = async (req, res) => {
     });
     return;
   }
-  res.status(200).json({ ok: true, until: result.until });
+  res.status(200).json({ ok: true, until: result.until, plan: result.plan, farvisPro: result.farvisPro });
 };
