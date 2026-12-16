@@ -4,8 +4,10 @@
 // Bukan mode yang terlihat pengguna. Hanya dipakai bila bantuan
 // Gemini Flash Lite kena kuota habis/429 (atau worker otak Farvis
 // meminta engine 'groq' dengan fallback:true saat Gemini cooldown),
-// dan hanya untuk teks (model Groq tidak membaca gambar; gambar
-// tetap lewat OCR lokal + solver Farvis). Mode Gemini pilihan
+// Teks memakai model Groq teks; gambar memakai model vision Groq
+// qwen/qwen3.8-27b dengan key yang sama (rantai Bos 16 Des 2026:
+// AI analisis gambar -> Farvis memeriksa/menentukan -> Groq teks
+// membantu bila perlu). Mode Gemini pilihan
 // pengguna (3.8 Flash) TIDAK dialihkan ke Groq.
 // Request (dari frontend):
 //   {code, plan, engine, kind, model, instructions, userText, isRevise, image}
@@ -273,9 +275,13 @@ const recordGeminiUsage = (model, exhausted) =>
 // Groq menandai penuh sampai reset. Pengguna biasa tidak lihat angka.
 const recordGroqUsage = (exhausted) =>
   recordUsage(exhausted ? { provider: 'groq', exhausted: true } : { provider: 'groq' });
+// Penghitung terpisah model vision Groq (khusus developer).
+const recordGroqVisionUsage = (exhausted) =>
+  recordUsage(exhausted ? { provider: 'groq-vision', exhausted: true } : { provider: 'groq-vision' });
 
 const GROQ_MODEL = 'openai/gpt-oss-120b';
-async function callGroq(apiKey, instructions, userText) {
+const GROQ_VISION_MODEL = 'qwen/qwen3.8-27b';
+async function callGroq(apiKey, instructions, userText, image) {
   const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
     headers: {
@@ -283,12 +289,15 @@ async function callGroq(apiKey, instructions, userText) {
       'Authorization': 'Bearer ' + apiKey,
     },
     body: JSON.stringify({
-      model: GROQ_MODEL,
+      model: image && image.data ? GROQ_VISION_MODEL : GROQ_MODEL,
       messages: [
         { role: 'system', content: instructions },
-        { role: 'user', content: userText },
+        { role: 'user', content: image && image.data ? [
+          { type: 'text', text: userText },
+          { type: 'image_url', image_url: { url: 'data:' + (image.mimeType || 'image/png') + ';base64,' + image.data } },
+        ] : userText },
       ],
-      temperature: 0.2,
+      temperature: image && image.data ? 0.7 : 0.2,
       reasoning_effort: 'low',
       max_completion_tokens: 3000,
     }),
@@ -310,7 +319,8 @@ async function callGroq(apiKey, instructions, userText) {
 }
 // Satu percobaan Groq + pencatatan penghitung developer.
 // Mengembalikan teks, atau melempar error berstatus (429 = penuh).
-async function tryGroq(instructions, userText) {
+async function tryGroq(instructions, userText, image) {
+  const record = image && image.data ? recordGroqVisionUsage : recordGroqUsage;
   const key = process.env.GROQ_API_KEY;
   if (!key) {
     const err = new Error('Kunci API server belum diisi, hubungi developer.');
@@ -319,15 +329,15 @@ async function tryGroq(instructions, userText) {
   }
   let exhausted = false;
   try {
-    return await callGroq(key, instructions, userText);
+    return await callGroq(key, instructions, userText, image);
   } catch (e) {
     if (e && (e.status === 429 || /rate limit|quota|too many requests/i.test(String(e.message || '')))) {
       exhausted = true;
-      await recordGroqUsage(true);
+      await record(true);
     }
     throw e;
   } finally {
-    if (!exhausted) await recordGroqUsage(false);
+    if (!exhausted) await record(false);
   }
 }
 
@@ -375,13 +385,14 @@ module.exports = async (req, res) => {
     let fallback = null;
     if (engine === 'groq') {
       // Cadangan tersembunyi: hanya worker otak Farvis yang boleh
-      // memanggilnya (fallback:true), hanya teks, bukan mode pengguna.
-      if (body.fallback !== true || (body.image && body.image.data)) {
+      // memanggilnya (fallback:true), bukan mode pengguna. Gambar
+      // diarahkan ke model vision Groq, teks ke model teks Groq.
+      if (body.fallback !== true) {
         res.status(400).json({ ok: false, error: 'Engine tidak dikenal.' });
         return;
       }
-      text = await tryGroq(instructions, userText);
-      fallback = 'groq';
+      text = await tryGroq(instructions, userText, body.image || null);
+      fallback = body.image && body.image.data ? 'groq-vision' : 'groq';
     } else if (engine === 'kie') {
       const key = process.env.KIE_API_KEY;
       if (!key) {
@@ -405,16 +416,15 @@ module.exports = async (req, res) => {
         if (isQuota) {
           quotaExhausted = true;
           await recordGeminiUsage(geminiModel, true);
-          // Urutan Bos: solver/OCR Farvis -> Gemini Flash Lite ->
-          // Groq tersembunyi HANYA bila Flash Lite habis kuota.
-          // Teks saja (Groq tidak membaca gambar) dan hanya jalur
-          // bantuan Flash Lite; mode Gemini 3.8 pilihan pengguna
-          // tetap jujur kuota habis. Setelah reset, Flash Lite lagi
-          // karena Gemini selalu dicoba duluan di tiap permintaan.
-          if (geminiModel === 'gemini-3.5-flash-lite' &&
-              !(body.image && body.image.data) && process.env.GROQ_API_KEY) {
-            text = await tryGroq(instructions, userText);
-            fallback = 'groq';
+          // Rantai Bos: OCR lokal Farvis + AI analisis gambar
+          // (Gemini Flash Lite, atau vision Groq bila Gemini habis)
+          // -> Farvis memeriksa/menentukan -> Groq teks membantu
+          // bila perlu. Hanya jalur bantuan Flash Lite; mode Gemini
+          // 3.8 pilihan pengguna tetap jujur kuota habis. Setelah
+          // reset, Flash Lite lagi karena Gemini dicoba duluan.
+          if (geminiModel === 'gemini-3.5-flash-lite' && process.env.GROQ_API_KEY) {
+            text = await tryGroq(instructions, userText, body.image || null);
+            fallback = body.image && body.image.data ? 'groq-vision' : 'groq';
           } else {
             throw e;
           }
