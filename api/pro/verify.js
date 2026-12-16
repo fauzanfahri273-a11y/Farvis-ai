@@ -12,6 +12,22 @@
 // JANGAN kembalikan 404/405/501 untuk kode salah — frontend memakai status itu
 // sebagai tanda "Server Pro belum aktif".
 
+const crypto = require('crypto');
+function safeEqual(a, b) {
+  const ba = Buffer.from(String(a)), bb = Buffer.from(String(b));
+  return ba.length === bb.length && crypto.timingSafeEqual(ba, bb);
+}
+// Anti tebak kode Pro: batasi percobaan per IP (best-effort).
+const _rl = new Map();
+function rateLimited(req) {
+  const ip = String((req.headers && (req.headers['x-forwarded-for'] || req.headers['x-real-ip'])) || 'unknown').split(',')[0].trim() || 'unknown';
+  const now = Date.now();
+  let e = _rl.get(ip);
+  if (!e || now - e.start > 60000) { e = { start: now, n: 0 }; _rl.set(ip, e); }
+  e.n += 1;
+  if (_rl.size > 5000) _rl.clear();
+  return e.n > 30;
+}
 function parseCodes(raw) {
   const list = [];
   if (!raw) return list;
@@ -49,7 +65,7 @@ function parseCodes(raw) {
 function checkCode(code) {
   const c = String(code || '').trim();
   if (!c) return { valid: false, reason: 'invalid' };
-  const entry = parseCodes(process.env.PRO_CODES).find((e) => e.code === c);
+  const entry = parseCodes(process.env.PRO_CODES).find((e) => safeEqual(e.code, c));
   if (!entry) return { valid: false, reason: 'invalid' };
   if (entry.until) {
     const until = entry.until.includes('T')
@@ -84,6 +100,12 @@ async function readBody(req) {
 
 module.exports = async (req, res) => {
   res.setHeader('Content-Type', 'application/json');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'no-store');
+  if (rateLimited(req)) {
+    res.status(429).json({ ok: false, error: 'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.' });
+    return;
+  }
   if (req.method !== 'POST') {
     res.status(405).json({ ok: false, error: 'Method tidak diizinkan' });
     return;
