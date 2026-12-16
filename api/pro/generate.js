@@ -588,9 +588,9 @@ module.exports = async (req, res) => {
     msg = msg.replace(/YupiAI|\bYupi\b/gi, 'Farvis');
     if (status === 401 || status === 403) msg = 'Kunci API server bermasalah, hubungi developer.';
     else if (status === 429 && e.rateKind === 'minute') msg = 'Sedang ramai, tunggu sebentar lalu coba lagi.';
-    else if (status === 429) msg = 'Kuota Gemini hari ini habis. Kuota reset sekitar pukul 15.00 WIB.';
+    else if (status === 429) msg = 'Kuota server habis. Coba lagi nanti ya.';
     else if (status === 503) msg = 'Server AI sedang sibuk, coba lagi sebentar lagi.';
-    else if (/insufficient|balance isn.t enough|top up/i.test(msg)) msg = 'Saldo kredit model ini habis — perlu top up, hubungi developer.';
+    else if (/insufficient|balance isn.t enough|top up/i.test(msg)) msg = 'Kuota server habis. Coba lagi nanti ya.';
     res.status(502).json({ ok: false, error: msg, rateKind: e.rateKind || undefined, retryAfterSec: e.retryAfterSec || undefined });
   }
 };
