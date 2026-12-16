@@ -50,6 +50,38 @@ async function yupiGet(key, path) {
     return { status: r.status, data: sanitize(d, 0) };
   } catch (e) { return { status: 0, data: null }; }
 }
+
+// Normalisasi saldo akun Yupi (satu akun, empat key model) untuk
+// kartu hijau di halaman developer. Ambil dari key pertama yang
+// terpasang supaya saldo akun tidak terhitung empat kali.
+function findField(obj, names, type) {
+  if (!obj || typeof obj !== 'object') return null;
+  for (const [k, v] of Object.entries(obj)) {
+    if (names.includes(k.toLowerCase()) && typeof v === type && (type !== 'number' || isFinite(v))) return v;
+  }
+  for (const v of Object.values(obj)) {
+    const r = findField(v, names, type);
+    if (r !== null) return r;
+  }
+  return null;
+}
+function accountSummary(models) {
+  const m = models.find((x) => x.configured);
+  if (!m) return null;
+  const sources = [m.credits && m.credits.data, m.keyInfo && m.keyInfo.data, m.usage && m.usage.data];
+  const num = (names) => { for (const src of sources) { const v = findField(src, names, 'number'); if (v !== null) return v; } return null; };
+  const str = (names) => { for (const src of sources) { const v = findField(src, names, 'string'); if (v) return v; } return null; };
+  const remaining = num(['balance','remaining','remaining_credits','credits_remaining','available','available_credits','sisa','sisa_kredit','credits']);
+  let used = num(['total_used','used_credits','credits_used','used','total_terpakai','terpakai']);
+  let purchased = num(['total_purchased','purchased','total_bought','total_dibeli','dibeli','total_credits','credits_total','total_topup','total_top_up']);
+  if (purchased === null && remaining !== null && used !== null) purchased = remaining + used;
+  if (used === null && remaining !== null && purchased !== null) used = Math.max(0, purchased - remaining);
+  const percent = (remaining !== null && purchased) ? Math.max(0, Math.min(100, remaining / purchased * 100)) : null;
+  const expiresAt = str(['expires_at','expiry','expiry_date','valid_until','end_date','berakhir','activation_expires_at','subscription_expires_at','plan_expires_at']);
+  const plan = str(['plan','tier','package','paket','activation_plan','subscription_plan']);
+  return { remaining, used, purchased, percent, expiresAt, plan };
+}
+
 module.exports = async (req, res) => {
   res.setHeader('Content-Type', 'application/json');
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -76,5 +108,5 @@ module.exports = async (req, res) => {
     ]);
     return { id: m.id, label: m.label, configured: true, credits, usage, keyInfo };
   }));
-  res.status(200).json({ ok: true, at: new Date().toISOString(), models });
+  res.status(200).json({ ok: true, at: new Date().toISOString(), account: accountSummary(models), models });
 };
