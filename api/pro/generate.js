@@ -186,7 +186,7 @@ async function callGemini(apiKey, model, instructions, userText, image) {
       // Timeout (menggantung 15 detik) jangan dicoba ulang: langsung
       // alihkan supaya pengguna tidak menunggu semenit. Coba ulang
       // hanya gangguan yang membalas cepat (mis. 503 sesaat).
-      if (!e.transient || attempt === 1 || Date.now() - started > 10000) throw e;
+      if (!e.transient || attempt === 1 || Date.now() - started > 8000) throw e;
       await new Promise((res) => setTimeout(res, 1200));
     }
   }
