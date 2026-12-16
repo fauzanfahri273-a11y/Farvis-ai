@@ -21,6 +21,29 @@
 // Error provider: 502/500 {ok:false, error:"..."}.
 // Kunci TIDAK PERNAH dikembalikan ke browser.
 
+// Audit keamanan 16 Des 2026: perbandingan kode Pro constant-time,
+// rate limit per IP (best-effort per instance serverless), dan engine
+// berbayar (GPT-6.2 Sol) wajib Pro/developer walau plan dikirim 'free'
+// — sebelumnya siapa pun bisa memanggil API langsung dan menguras
+// kredit/kuota tanpa membuka APK.
+const crypto = require('crypto');
+function safeEqual(a, b) {
+  const ba = Buffer.from(String(a)), bb = Buffer.from(String(b));
+  return ba.length === bb.length && crypto.timingSafeEqual(ba, bb);
+}
+const _rl = new Map();
+function rateLimited(req, bucket, maxPerMin) {
+  const ip = String((req.headers && (req.headers['x-forwarded-for'] || req.headers['x-real-ip'])) || 'unknown')
+    .split(',')[0].trim() || 'unknown';
+  const key = bucket + ':' + ip;
+  const now = Date.now();
+  let e = _rl.get(key);
+  if (!e || now - e.start > 60000) { e = { start: now, n: 0 }; _rl.set(key, e); }
+  e.n += 1;
+  if (_rl.size > 5000) _rl.clear();
+  return e.n > maxPerMin;
+}
+
 function parseCodes(raw) {
   const list = [];
   if (!raw) return list;
@@ -58,7 +81,7 @@ function parseCodes(raw) {
 function checkCode(code) {
   const c = String(code || '').trim();
   if (!c) return { valid: false, reason: 'invalid' };
-  const entry = parseCodes(process.env.PRO_CODES).find((e) => e.code === c);
+  const entry = parseCodes(process.env.PRO_CODES).find((e) => safeEqual(e.code, c));
   if (!entry) return { valid: false, reason: 'invalid' };
   if (entry.until) {
     const until = entry.until.includes('T')
@@ -267,7 +290,9 @@ async function recordUsage(payload) {
     const timer = setTimeout(() => ctrl.abort(), 1500);
     await fetch('https://farvis-ai.cacing-io-fahri.workers.dev/gemini-usage/record', {
       method: 'POST', signal: ctrl.signal,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json',
+        ...(process.env.FARVIS_INTERNAL_SECRET
+          ? { 'x-farvis-internal': process.env.FARVIS_INTERNAL_SECRET } : {}) },
       body: JSON.stringify(payload),
     }).catch(() => null);
     clearTimeout(timer);
@@ -374,13 +399,22 @@ async function tryGroq(instructions, userText, image) {
 
 module.exports = async (req, res) => {
   res.setHeader('Content-Type', 'application/json');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') {
     res.status(405).json({ ok: false, error: 'Method tidak diizinkan' });
     return;
   }
+  if (rateLimited(req, 'generate', 180)) {
+    res.status(429).json({ ok: false, error: 'Sedang ramai, tunggu sebentar lalu coba lagi.', rateKind: 'minute', retryAfterSec: 60 });
+    return;
+  }
   const body = await readBody(req, 10 * 1024 * 1024);
+  const engine = String(body.engine || '');
   const plan = String(body.plan || 'free');
-  if (plan === 'pro') {
+  // Engine berbayar wajib Pro/developer, apa pun plan yang dikirim
+  // klien. Plan 'free' + engine 'kie' dari pemanggil langsung ditolak.
+  if (plan === 'pro' || engine === 'kie') {
     const result = checkCode(body.code);
     // Akun developer Farvis Agent: idToken Google diverifikasi ke Google,
     // email harus email developer dan audience harus web client FARVIS AI.
@@ -391,6 +425,7 @@ module.exports = async (req, res) => {
         const info = await tr.json().catch(() => null);
         devOk = !!(tr.ok && info &&
           info.aud === '884120806452-qbns0r8r49d1450iqvveuj3g68v67t9c.apps.googleusercontent.com' &&
+          (info.iss === 'accounts.google.com' || info.iss === 'https://accounts.google.com') &&
           String(info.email || '').toLowerCase() === 'fauzanfahri273@gmail.com' &&
           (info.email_verified === true || info.email_verified === 'true') &&
           Number(info.exp || 0) * 1000 > Date.now());
@@ -404,9 +439,13 @@ module.exports = async (req, res) => {
       return;
     }
   }
-  const engine = String(body.engine || '');
-  const instructions = String(body.instructions || '');
-  const userText = String(body.userText || '');
+  const instructions = String(body.instructions || '').slice(0, 40000);
+  const userText = String(body.userText || '').slice(0, 40000);
+  if (body.image && (!/^image\/(png|jpeg|jpg|webp|gif)$/.test(String(body.image.mimeType || '')) ||
+      typeof body.image.data !== 'string' || body.image.data.length > 8000000)) {
+    res.status(400).json({ ok: false, error: 'Gambar tidak valid.' });
+    return;
+  }
   if (!instructions && !userText) {
     res.status(400).json({ ok: false, error: 'Perintah kosong.' });
     return;
