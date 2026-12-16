@@ -133,7 +133,8 @@ async function callGeminiOnce(apiKey, model, instructions, userText, image) {
   // Tanpa batas waktu, pengguna menunggu tanpa jawaban. Batasi 25
   // detik per percobaan supaya bisa dicoba ulang / dialihkan.
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 15000);
+  const timeoutMs = m === 'gemini-3.8-flash' ? (image ? 20000 : 10000) : 25000;
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   let r;
   try {
     r = await fetch(url, {
