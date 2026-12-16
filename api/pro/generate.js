@@ -133,7 +133,7 @@ async function callGeminiOnce(apiKey, model, instructions, userText, image) {
   // Tanpa batas waktu, pengguna menunggu tanpa jawaban. Batasi 25
   // detik per percobaan supaya bisa dicoba ulang / dialihkan.
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 25000);
+  const timer = setTimeout(() => ctrl.abort(), 15000);
   let r;
   try {
     r = await fetch(url, {
@@ -177,12 +177,16 @@ async function callGeminiOnce(apiKey, model, instructions, userText, image) {
 async function callGemini(apiKey, model, instructions, userText, image) {
   let lastErr;
   for (let attempt = 0; attempt < 2; attempt++) {
+    const started = Date.now();
     try {
       return await callGeminiOnce(apiKey, model, instructions, userText, image);
     } catch (e) {
       lastErr = e;
-      if (!e.transient || attempt === 1) throw e;
-      await new Promise((res) => setTimeout(res, 1500));
+      // Timeout (menggantung 15 detik) jangan dicoba ulang: langsung
+      // alihkan supaya pengguna tidak menunggu semenit. Coba ulang
+      // hanya gangguan yang membalas cepat (mis. 503 sesaat).
+      if (!e.transient || attempt === 1 || Date.now() - started > 10000) throw e;
+      await new Promise((res) => setTimeout(res, 1200));
     }
   }
   throw lastErr;
