@@ -1,5 +1,12 @@
 // POST /api/pro/generate — jalankan AI (Gemini / Kie GPT-6.2 Sol) pakai kunci server.
-// Env vars: GEMINI_API_KEY, KIE_API_KEY, PRO_CODES (format sama seperti verify.js).
+// Env vars: GEMINI_API_KEY, KIE_API_KEY, GROQ_API_KEY, PRO_CODES (format sama seperti verify.js).
+// Groq (Bos 16 Des 2026): CADANGAN TERSEMBUNYI di belakang Farvis AI.
+// Bukan mode yang terlihat pengguna. Hanya dipakai bila bantuan
+// Gemini Flash Lite kena kuota habis/429 (atau worker otak Farvis
+// meminta engine 'groq' dengan fallback:true saat Gemini cooldown),
+// dan hanya untuk teks (model Groq tidak membaca gambar; gambar
+// tetap lewat OCR lokal + solver Farvis). Mode Gemini pilihan
+// pengguna (3.8 Flash) TIDAK dialihkan ke Groq.
 // Request (dari frontend):
 //   {code, plan, engine, kind, model, instructions, userText, isRevise, image}
 //   - plan 'pro' wajib kode valid & belum kedaluwarsa (dicek ulang di tiap panggilan,
@@ -243,17 +250,85 @@ async function callKie(apiKey, instructions, userText, image) {
 // tiap permintaan yang benar-benar dikirim ke Gemini dicatat ke
 // server otak Farvis, dipisah Flash Lite dan 3.8 Flash, reset
 // mengikuti hari kuota Google (tengah malam Pacific, ~15.00 WIB).
-async function recordGeminiUsage(model) {
+// v8.21 (Bos): kalau Google membalas kuota habis/429 untuk model itu,
+// model ditandai penuh (500/500 atau 20/20) sampai reset, supaya
+// penghitung tidak menampilkan angka kecil yang menyesatkan padahal
+// di Google sudah full. Batas 500/20 tetap perkiraan.
+async function recordUsage(payload) {
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 1500);
     await fetch('https://farvis-ai.cacing-io-fahri.workers.dev/gemini-usage/record', {
       method: 'POST', signal: ctrl.signal,
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model }),
+      body: JSON.stringify(payload),
     }).catch(() => null);
     clearTimeout(timer);
   } catch (e) { /* penghitung gagal tidak boleh menggagalkan jawaban */ }
+}
+const recordGeminiUsage = (model, exhausted) =>
+  recordUsage(exhausted ? { model, exhausted: true } : { model });
+// Penghitung Groq khusus developer (Bos): pemakaian hari ini dari
+// batas sekitar 100 permintaan/hari model utama gratis; 429 dari
+// Groq menandai penuh sampai reset. Pengguna biasa tidak lihat angka.
+const recordGroqUsage = (exhausted) =>
+  recordUsage(exhausted ? { provider: 'groq', exhausted: true } : { provider: 'groq' });
+
+const GROQ_MODEL = 'openai/gpt-oss-120b';
+async function callGroq(apiKey, instructions, userText) {
+  const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer ' + apiKey,
+    },
+    body: JSON.stringify({
+      model: GROQ_MODEL,
+      messages: [
+        { role: 'system', content: instructions },
+        { role: 'user', content: userText },
+      ],
+      temperature: 0.2,
+      reasoning_effort: 'low',
+      max_completion_tokens: 3000,
+    }),
+  });
+  const data = await r.json().catch(() => null);
+  if (!r.ok) {
+    const raw = data && data.error && (data.error.message || data.error);
+    const msg = (typeof raw === 'string' ? raw : null) ||
+      ('Groq membalas error (' + r.status + ')');
+    const err = new Error(msg);
+    err.status = r.status;
+    throw err;
+  }
+  const ch = data && Array.isArray(data.choices) ? data.choices[0] : null;
+  const text = ch && ch.message && typeof ch.message.content === 'string'
+    ? ch.message.content.trim() : '';
+  if (!text) throw new Error('Groq tidak mengembalikan jawaban.');
+  return text;
+}
+// Satu percobaan Groq + pencatatan penghitung developer.
+// Mengembalikan teks, atau melempar error berstatus (429 = penuh).
+async function tryGroq(instructions, userText) {
+  const key = process.env.GROQ_API_KEY;
+  if (!key) {
+    const err = new Error('Kunci API server belum diisi, hubungi developer.');
+    err.status = 500;
+    throw err;
+  }
+  let exhausted = false;
+  try {
+    return await callGroq(key, instructions, userText);
+  } catch (e) {
+    if (e && (e.status === 429 || /rate limit|quota|too many requests/i.test(String(e.message || '')))) {
+      exhausted = true;
+      await recordGroqUsage(true);
+    }
+    throw e;
+  } finally {
+    if (!exhausted) await recordGroqUsage(false);
+  }
 }
 
 module.exports = async (req, res) => {
@@ -297,7 +372,17 @@ module.exports = async (req, res) => {
   }
   try {
     let text;
-    if (engine === 'kie') {
+    let fallback = null;
+    if (engine === 'groq') {
+      // Cadangan tersembunyi: hanya worker otak Farvis yang boleh
+      // memanggilnya (fallback:true), hanya teks, bukan mode pengguna.
+      if (body.fallback !== true || (body.image && body.image.data)) {
+        res.status(400).json({ ok: false, error: 'Engine tidak dikenal.' });
+        return;
+      }
+      text = await tryGroq(instructions, userText);
+      fallback = 'groq';
+    } else if (engine === 'kie') {
       const key = process.env.KIE_API_KEY;
       if (!key) {
         res.status(500).json({ ok: false, error: 'Kunci API server belum diisi, hubungi developer.' });
@@ -312,16 +397,38 @@ module.exports = async (req, res) => {
       }
       const geminiModel = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'].includes(body.model)
         ? body.model : 'gemini-3.5-flash-lite';
+      let quotaExhausted = false;
       try {
         text = await callGemini(key, geminiModel, instructions, userText, body.image || null);
+      } catch (e) {
+        const isQuota = e && (e.status === 429 || /quota|resource_exhausted|too many requests/i.test(String(e.message || '')));
+        if (isQuota) {
+          quotaExhausted = true;
+          await recordGeminiUsage(geminiModel, true);
+          // Urutan Bos: solver/OCR Farvis -> Gemini Flash Lite ->
+          // Groq tersembunyi HANYA bila Flash Lite habis kuota.
+          // Teks saja (Groq tidak membaca gambar) dan hanya jalur
+          // bantuan Flash Lite; mode Gemini 3.8 pilihan pengguna
+          // tetap jujur kuota habis. Setelah reset, Flash Lite lagi
+          // karena Gemini selalu dicoba duluan di tiap permintaan.
+          if (geminiModel === 'gemini-3.5-flash-lite' &&
+              !(body.image && body.image.data) && process.env.GROQ_API_KEY) {
+            text = await tryGroq(instructions, userText);
+            fallback = 'groq';
+          } else {
+            throw e;
+          }
+        } else {
+          throw e;
+        }
       } finally {
-        await recordGeminiUsage(geminiModel);
+        if (!quotaExhausted) await recordGeminiUsage(geminiModel);
       }
     } else {
       res.status(400).json({ ok: false, error: 'Engine tidak dikenal.' });
       return;
     }
-    res.status(200).json({ ok: true, text });
+    res.status(200).json(fallback ? { ok: true, text, fallback } : { ok: true, text });
   } catch (e) {
     const status = e && e.status;
     let msg = (e && e.message) || 'AI server gagal.';
@@ -329,6 +436,8 @@ module.exports = async (req, res) => {
        modelnya saja (GPT-6.2 Sol). Bersihkan dari pesan apa pun, termasuk
        pesan asli dari penyedia. */
     msg = String(msg).replace(/Kie\.ai/gi, 'GPT-6.2 Sol').replace(/\bKie\b/g, 'GPT-6.2 Sol');
+    // Groq cadangan tersembunyi: namanya tidak boleh bocor ke pengguna.
+    msg = msg.replace(/\bGroq\b/gi, 'Farvis AI');
     if (status === 401 || status === 403) msg = 'Kunci API server bermasalah, hubungi developer.';
     else if (status === 429) msg = 'Kuota Gemini hari ini habis. Kuota reset sekitar pukul 15.00 WIB.';
     else if (status === 503) msg = 'Server AI sedang sibuk, coba lagi sebentar lagi.';
