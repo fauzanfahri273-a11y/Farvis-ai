@@ -1,5 +1,10 @@
 // POST /api/pro/generate — jalankan AI (Gemini / Kie GPT-6.2 Sol) pakai kunci server.
 // Env vars: GEMINI_API_KEY, KIE_API_KEY, GROQ_API_KEY, PRO_CODES (format sama seperti verify.js).
+// YupiAI (Bos 16 Des 2026): DeepSeek V4.1 Flash 1214, Qwen3.7 Flash,
+// Claude Sonnet 5.5, GPT-6.2 Sol — satu key per model di env
+// YUPI_DEEPSEEK_API_KEY / YUPI_QWEN_API_KEY / YUPI_CLAUDE_API_KEY /
+// YUPI_GPT_API_KEY, gateway OpenAI-compatible. Engine berbayar:
+// wajib Pro/developer. GPT memakai key Yupi dulu bila ada.
 // Groq (Bos 16 Des 2026): CADANGAN TERSEMBUNYI di belakang Farvis AI.
 // Bukan mode yang terlihat pengguna. Hanya dipakai bila bantuan
 // Gemini Flash Lite kena kuota habis/429 (atau worker otak Farvis
@@ -397,6 +402,55 @@ async function tryGroq(instructions, userText, image) {
   }
 }
 
+
+const YUPI_MODELS = {
+  'yupi-deepseek': { env: 'YUPI_DEEPSEEK_API_KEY', model: 'deepseek/deepseek-v4.1-flash-1214', label: 'DeepSeek' },
+  'yupi-qwen': { env: 'YUPI_QWEN_API_KEY', model: 'qwen/qwen3.7-flash', label: 'Qwen' },
+  'yupi-claude': { env: 'YUPI_CLAUDE_API_KEY', model: 'anthropic/claude-sonnet-5.5', label: 'Claude' },
+  'yupi-gpt': { env: 'YUPI_GPT_API_KEY', model: 'openai/gpt-6.2-sol', label: 'GPT-6.2 Sol' },
+};
+async function callYupi(apiKey, model, label, instructions, userText, image) {
+  const r = await fetch('https://gateway.yupi.ai.id/v1/chat/completions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
+    body: JSON.stringify({
+      model,
+      messages: [
+        { role: 'system', content: instructions },
+        { role: 'user', content: image && image.data ? [
+          { type: 'text', text: userText },
+          { type: 'image_url', image_url: { url: 'data:' + (image.mimeType || 'image/png') + ';base64,' + image.data } },
+        ] : userText },
+      ],
+      temperature: 0.2,
+      max_tokens: 3000,
+    }),
+  });
+  const data = await r.json().catch(() => null);
+  if (!r.ok) {
+    const raw = data && data.error && (data.error.message || data.error);
+    const err = new Error((typeof raw === 'string' ? raw : null) || (label + ' membalas error (' + r.status + ')'));
+    err.status = r.status;
+    throw err;
+  }
+  const ch = data && Array.isArray(data.choices) ? data.choices[0] : null;
+  let text = ch && ch.message ? ch.message.content : '';
+  if (Array.isArray(text)) text = text.map((c) => (c && c.text) || '').join('');
+  text = String(text || '').trim();
+  if (!text) throw new Error(label + ' tidak mengembalikan jawaban.');
+  return text;
+}
+async function tryYupi(engine, instructions, userText, image) {
+  const cfg = YUPI_MODELS[engine];
+  const key = process.env[cfg.env];
+  if (!key) {
+    const err = new Error('Kunci API server belum diisi, hubungi developer.');
+    err.status = 500;
+    throw err;
+  }
+  return callYupi(key, cfg.model, cfg.label, instructions, userText, image);
+}
+
 module.exports = async (req, res) => {
   res.setHeader('Content-Type', 'application/json');
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -414,7 +468,7 @@ module.exports = async (req, res) => {
   const plan = String(body.plan || 'free');
   // Engine berbayar wajib Pro/developer, apa pun plan yang dikirim
   // klien. Plan 'free' + engine 'kie' dari pemanggil langsung ditolak.
-  if (plan === 'pro' || engine === 'kie') {
+  if (plan === 'pro' || engine === 'kie' || YUPI_MODELS[engine]) {
     const result = checkCode(body.code);
     // Akun developer Farvis Agent: idToken Google diverifikasi ke Google,
     // email harus email developer dan audience harus web client FARVIS AI.
@@ -463,13 +517,26 @@ module.exports = async (req, res) => {
       }
       text = await tryGroq(instructions, userText, body.image || null);
       fallback = body.image && body.image.data ? 'groq-vision' : 'groq';
+    } else if (YUPI_MODELS[engine]) {
+      text = await tryYupi(engine, instructions, userText, body.image || null);
     } else if (engine === 'kie') {
-      const key = process.env.KIE_API_KEY;
-      if (!key) {
-        res.status(500).json({ ok: false, error: 'Kunci API server belum diisi, hubungi developer.' });
-        return;
+      // GPT-6.2 Sol: key Yupi Bos dulu (kredit jalur lama habis);
+      // jalur lama hanya cadangan bila key Yupi belum ada/gagal.
+      if (process.env.YUPI_GPT_API_KEY) {
+        try {
+          text = await tryYupi('yupi-gpt', instructions, userText, body.image || null);
+        } catch (e) {
+          if (!process.env.KIE_API_KEY) throw e;
+          text = await callKie(process.env.KIE_API_KEY, instructions, userText, body.image || null);
+        }
+      } else {
+        const key = process.env.KIE_API_KEY;
+        if (!key) {
+          res.status(500).json({ ok: false, error: 'Kunci API server belum diisi, hubungi developer.' });
+          return;
+        }
+        text = await callKie(key, instructions, userText, body.image || null);
       }
-      text = await callKie(key, instructions, userText, body.image || null);
     } else if (engine === 'gemini') {
       const key = process.env.GEMINI_API_KEY;
       if (!key) {
@@ -518,11 +585,12 @@ module.exports = async (req, res) => {
     msg = String(msg).replace(/Kie\.ai/gi, 'GPT-6.2 Sol').replace(/\bKie\b/g, 'GPT-6.2 Sol');
     // Groq cadangan tersembunyi: namanya tidak boleh bocor ke pengguna.
     msg = msg.replace(/\bGroq\b/gi, 'Farvis AI');
+    msg = msg.replace(/YupiAI|\bYupi\b/gi, 'Farvis');
     if (status === 401 || status === 403) msg = 'Kunci API server bermasalah, hubungi developer.';
     else if (status === 429 && e.rateKind === 'minute') msg = 'Sedang ramai, tunggu sebentar lalu coba lagi.';
     else if (status === 429) msg = 'Kuota Gemini hari ini habis. Kuota reset sekitar pukul 15.00 WIB.';
     else if (status === 503) msg = 'Server AI sedang sibuk, coba lagi sebentar lagi.';
-    else if (/insufficient|balance isn.t enough|top up/i.test(msg)) msg = 'Saldo kredit GPT-6.2 Sol habis — perlu top up, hubungi developer.';
+    else if (/insufficient|balance isn.t enough|top up/i.test(msg)) msg = 'Saldo kredit model ini habis — perlu top up, hubungi developer.';
     res.status(502).json({ ok: false, error: msg, rateKind: e.rateKind || undefined, retryAfterSec: e.retryAfterSec || undefined });
   }
 };
