@@ -11,7 +11,7 @@ module.exports = async (req, res) => {
   const mode = body.mode === 'write' ? 'write' : 'read';
   if (!L.SERVICES[service]) return res.status(400).json({ ok: false, error: 'Layanan Meta tidak dikenal.' });
   if (!L.configured(service)) {
-    return res.status(200).json({ ok: false, configured: false, missing: L.missingEnv(service),
+    return res.status(200).json({ ok: false, configured: false, missing: ['pengaturan server'],
       error: 'Konektor Meta menunggu pengaturan server. Bos perlu mengisi env var di Vercel dulu.' });
   }
   const state = L.signState(service, mode);
