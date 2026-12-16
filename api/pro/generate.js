@@ -516,6 +516,16 @@ async function tryYupi(engine, instructions, userText, image) {
 }
 
 module.exports = async (req, res) => {
+  // CORS: chat versi tes di website (GitHub Pages) memanggil server ini
+  // dari browser; tanpa header ini browser memblokir respons (16 Des 2026).
+  const origin = String((req.headers && req.headers.origin) || '');
+  if (origin === 'https://fauzanfahri273-a11y.github.io') {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Vary', 'Origin');
+  }
+  if (req.method === 'OPTIONS') { res.status(204).end(); return; }
   res.setHeader('Content-Type', 'application/json');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Cache-Control', 'no-store');
