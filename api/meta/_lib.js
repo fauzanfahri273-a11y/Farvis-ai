@@ -48,9 +48,13 @@ function missingEnv(service) {
 }
 
 function keyMaterial() {
-  return process.env.META_TOKEN_ENCRYPTION_KEY || appSecret() || threadsSecret() || 'farvis-meta-dev';
+  return process.env.META_TOKEN_ENCRYPTION_KEY || appSecret() || threadsSecret() || '';
 }
-function encKey() { return crypto.createHash('sha256').update(keyMaterial()).digest(); }
+function encKey() {
+  const m = keyMaterial();
+  if (!m) throw new Error('meta_not_configured');
+  return crypto.createHash('sha256').update(m).digest();
+}
 function b64u(buf) { return Buffer.from(buf).toString('base64url'); }
 function unb64u(s) { return Buffer.from(String(s), 'base64url'); }
 
@@ -153,7 +157,8 @@ async function readBody(req) {
     try { return JSON.parse(req.body); } catch (e) { return {}; }
   }
   const chunks = [];
-  for await (const c of req) chunks.push(c);
+  let size = 0;
+  for await (const c of req) { size += c.length; if (size > 100000) return {}; chunks.push(c); }
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'); } catch (e) { return {}; }
 }
 
