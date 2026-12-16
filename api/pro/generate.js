@@ -273,11 +273,25 @@ const recordGeminiUsage = (model, exhausted) =>
 // Penghitung Groq khusus developer (Bos): pemakaian hari ini dari
 // batas sekitar 100 permintaan/hari model utama gratis; 429 dari
 // Groq menandai penuh sampai reset. Pengguna biasa tidak lihat angka.
-const recordGroqUsage = (exhausted) =>
-  recordUsage(exhausted ? { provider: 'groq', exhausted: true } : { provider: 'groq' });
-// Penghitung terpisah model vision Groq (khusus developer).
-const recordGroqVisionUsage = (exhausted) =>
-  recordUsage(exhausted ? { provider: 'groq-vision', exhausted: true } : { provider: 'groq-vision' });
+// 429 Groq dibedakan: batas per-menit (TPM/RPM, sementara) TIDAK
+// boleh ditandai kuota harian penuh; hanya batas per-hari (RPD/TPD)
+// yang menandai penuh sampai reset. 429 tak dikenal = sementara.
+function groqRateKind(msg) {
+  const m = String(msg || '');
+  if (/per day|requests per day|tokens per day|\bRPD\b|\bTPD\b|daily/i.test(m)) return 'daily';
+  return 'minute';
+}
+function groqRetryAfterSec(msg, headers) {
+  const h = headers && headers.get ? Number(headers.get('retry-after')) : NaN;
+  if (Number.isFinite(h) && h > 0) return Math.min(3600, Math.ceil(h));
+  const m = String(msg || '').match(/try again in\s+(?:(\d+)m)?\s*([\d.]+)s/i);
+  if (m) return Math.min(3600, Math.max(1, Math.ceil((Number(m[1]||0)*60) + Number(m[2]||0))));
+  return 60;
+}
+const recordGroqUsage = (state) =>
+  recordUsage({ provider: 'groq', ...(state || {}) });
+const recordGroqVisionUsage = (state) =>
+  recordUsage({ provider: 'groq-vision', ...(state || {}) });
 
 const GROQ_MODEL = 'openai/gpt-oss-120b';
 const GROQ_VISION_MODEL = 'qwen/qwen3.8-27b';
@@ -314,6 +328,10 @@ async function callGroq(apiKey, instructions, userText, image) {
       ('Groq membalas error (' + r.status + ')');
     const err = new Error(msg);
     err.status = r.status;
+    if (r.status === 429) {
+      err.rateKind = groqRateKind(msg);
+      err.retryAfterSec = groqRetryAfterSec(msg, r.headers);
+    }
     throw err;
   }
   const ch = data && Array.isArray(data.choices) ? data.choices[0] : null;
@@ -332,17 +350,20 @@ async function tryGroq(instructions, userText, image) {
     err.status = 500;
     throw err;
   }
-  let exhausted = false;
+  let recorded = false;
   try {
     return await callGroq(key, instructions, userText, image);
   } catch (e) {
     if (e && (e.status === 429 || /rate limit|quota|too many requests/i.test(String(e.message || '')))) {
-      exhausted = true;
-      await record(true);
+      recorded = true;
+      const kind = e.rateKind || groqRateKind(e.message);
+      if (kind === 'daily') await record({ exhausted: true, rateKind: 'daily' });
+      else await record({ temporary: true, rateKind: 'minute', retryAfterSec: e.retryAfterSec || groqRetryAfterSec(e.message) });
+      e.rateKind = kind;
     }
     throw e;
   } finally {
-    if (!exhausted) await record(false);
+    if (!recorded) await record({});
   }
 }
 
@@ -454,9 +475,10 @@ module.exports = async (req, res) => {
     // Groq cadangan tersembunyi: namanya tidak boleh bocor ke pengguna.
     msg = msg.replace(/\bGroq\b/gi, 'Farvis AI');
     if (status === 401 || status === 403) msg = 'Kunci API server bermasalah, hubungi developer.';
+    else if (status === 429 && e.rateKind === 'minute') msg = 'Sedang ramai, tunggu sebentar lalu coba lagi.';
     else if (status === 429) msg = 'Kuota Gemini hari ini habis. Kuota reset sekitar pukul 15.00 WIB.';
     else if (status === 503) msg = 'Server AI sedang sibuk, coba lagi sebentar lagi.';
     else if (/insufficient|balance isn.t enough|top up/i.test(msg)) msg = 'Saldo kredit GPT-6.2 Sol habis — perlu top up, hubungi developer.';
-    res.status(502).json({ ok: false, error: msg });
+    res.status(502).json({ ok: false, error: msg, rateKind: e.rateKind || undefined, retryAfterSec: e.retryAfterSec || undefined });
   }
 };
