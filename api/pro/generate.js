@@ -37,9 +37,12 @@ function safeEqual(a, b) {
   return ba.length === bb.length && crypto.timingSafeEqual(ba, bb);
 }
 const _rl = new Map();
-function rateLimited(req, bucket, maxPerMin) {
-  const ip = String((req.headers && (req.headers['x-forwarded-for'] || req.headers['x-real-ip'])) || 'unknown')
+function clientIp(req) {
+  return String((req.headers && (req.headers['x-forwarded-for'] || req.headers['x-real-ip'])) || 'unknown')
     .split(',')[0].trim() || 'unknown';
+}
+function rateLimited(req, bucket, maxPerMin) {
+  const ip = clientIp(req);
   const key = bucket + ':' + ip;
   const now = Date.now();
   let e = _rl.get(key);
@@ -47,6 +50,60 @@ function rateLimited(req, bucket, maxPerMin) {
   e.n += 1;
   if (_rl.size > 5000) _rl.clear();
   return e.n > maxPerMin;
+}
+
+// Batas chat tes website (Bos 16 Des 2026): pengunjung website hanya
+// boleh mengirim WEB_DAILY_LIMIT pesan gratis per hari (per IP, hari
+// Asia/Jakarta) supaya kuota Gemini gratis tidak habis oleh chat tes.
+// Hanya permintaan dari origin website yang dibatasi; APK tidak kena.
+// Penghitung di Upstash Redis bila env-nya ada (akurat antar-instance),
+// kalau tidak, best-effort per instance serverless seperti rate limit.
+const WEB_ORIGIN = 'https://fauzanfahri273-a11y.github.io';
+const WEB_DAILY_LIMIT = 3;
+const _webDay = new Map();
+function webDayKey(req) {
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
+  return 'farvis:webchat:' + day + ':' + clientIp(req);
+}
+function redisCfg() {
+  const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || '';
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || '';
+  return url && token ? { url: url.replace(/\/$/, ''), token } : null;
+}
+async function redisCmd(cmd) {
+  const cfg = redisCfg(); if (!cfg) return null;
+  const r = await fetch(cfg.url, {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + cfg.token, 'Content-Type': 'application/json' },
+    body: JSON.stringify(cmd),
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error('redis_' + r.status);
+  return d.result;
+}
+async function webChatUsed(req) {
+  const key = webDayKey(req);
+  try {
+    const v = await redisCmd(['GET', key]);
+    if (v !== null && v !== undefined) return Number(v) || 0;
+  } catch (e) { /* jatuh ke penghitung lokal */ }
+  return _webDay.get(key) || 0;
+}
+async function webChatIncrement(req) {
+  const key = webDayKey(req);
+  _webDay.set(key, (_webDay.get(key) || 0) + 1);
+  if (_webDay.size > 5000) _webDay.clear();
+  try {
+    const v = await redisCmd(['INCR', key]);
+    if (v !== null && v !== undefined) {
+      if (Number(v) === 1) await redisCmd(['EXPIRE', key, '172800']).catch(() => {});
+      return Number(v) || 0;
+    }
+  } catch (e) { /* penghitung lokal tetap jalan */ }
+  return _webDay.get(key) || 0;
+}
+function webChatInfo(used) {
+  return { limit: WEB_DAILY_LIMIT, used, remaining: Math.max(0, WEB_DAILY_LIMIT - used) };
 }
 
 function parseCodes(raw) {
@@ -584,6 +641,20 @@ module.exports = async (req, res) => {
     res.status(400).json({ ok: false, error: 'Perintah kosong.' });
     return;
   }
+  // Chat tes website (gratis, dari origin website) dibatasi per hari;
+  // APK dan model Pro tidak kena batas ini.
+  const isWebFreeChat = origin === WEB_ORIGIN && engine === 'gemini' && plan !== 'pro';
+  if (isWebFreeChat) {
+    const used = await webChatUsed(req);
+    if (used >= WEB_DAILY_LIMIT) {
+      res.status(429).json({
+        ok: false,
+        error: 'Batas chat gratis di website sudah habis. Unduh aplikasi Farvis Agent untuk melanjutkan.',
+        webChat: webChatInfo(used),
+      });
+      return;
+    }
+  }
   try {
     let text;
     let fallback = null;
@@ -659,7 +730,9 @@ module.exports = async (req, res) => {
       res.status(400).json({ ok: false, error: 'Engine tidak dikenal.' });
       return;
     }
-    res.status(200).json(fallback ? { ok: true, text, fallback } : { ok: true, text });
+    const out = fallback ? { ok: true, text, fallback } : { ok: true, text };
+    if (isWebFreeChat) out.webChat = webChatInfo(await webChatIncrement(req));
+    res.status(200).json(out);
   } catch (e) {
     const status = e && e.status;
     let msg = (e && e.message) || 'AI server gagal.';
