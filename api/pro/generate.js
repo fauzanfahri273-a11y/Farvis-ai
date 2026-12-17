@@ -508,23 +508,46 @@ const YUPI_MODELS = {
   'yupi-claude': { env: 'YUPI_CLAUDE_API_KEY', model: 'anthropic/claude-sonnet-5.5', label: 'Claude' },
   'yupi-gpt': { env: 'YUPI_GPT_API_KEY', model: 'openai/gpt-6.2-sol', label: 'GPT-6.2 Sol' },
 };
-async function callYupiOnce(apiKey, model, label, instructions, userText, image) {
-  const r = await fetch('https://gateway.yupi.ai.id/v1/chat/completions', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
-    body: JSON.stringify({
-      model,
-      messages: [
-        { role: 'system', content: instructions },
-        { role: 'user', content: image && image.data ? [
-          { type: 'text', text: userText },
-          { type: 'image_url', image_url: { url: 'data:' + (image.mimeType || 'image/png') + ';base64,' + image.data } },
-        ] : userText },
-      ],
-      temperature: 0.2,
-      max_tokens: 3000,
-    }),
-  });
+async function callYupiOnce(apiKey, model, label, instructions, userText, image, maxTokens, timeoutMs) {
+  // Batas waktu per percobaan (Qwen panel Bos 17 Des 2026): tanpa
+  // batas, gateway yang lambat/menggantung membuat panel melewati
+  // batas tunggunya dan menampilkan "Server Farvis belum menjawab"
+  // padahal server masih menunggu. Abort supaya bisa coba ulang
+  // dalam anggaran waktu total, bukan menggantung tanpa akhir.
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs || 22000);
+  let r;
+  try {
+    r = await fetch('https://gateway.yupi.ai.id/v1/chat/completions', {
+      method: 'POST',
+      signal: ctrl.signal,
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
+      body: JSON.stringify({
+        model,
+        messages: [
+          { role: 'system', content: instructions },
+          { role: 'user', content: image && image.data ? [
+            { type: 'text', text: userText },
+            { type: 'image_url', image_url: { url: 'data:' + (image.mimeType || 'image/png') + ';base64,' + image.data } },
+          ] : userText },
+        ],
+        temperature: 0.2,
+        // Panel mengirim maxTokens lebih kecil (jawaban panel ringkas)
+        // supaya model tidak menulis 3000 token sampai timeout.
+        max_tokens: Math.max(256, Math.min(3000, Number(maxTokens) || 3000)),
+      }),
+    });
+  } catch (e) {
+    if (e && (e.name === 'AbortError' || /abort/i.test(String(e.message || '')))) {
+      const err = new Error(label + ' tidak membalas (timeout).');
+      err.status = 504;
+      err.transient = true;
+      throw err;
+    }
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
   const data = await r.json().catch(() => null);
   if (!r.ok) {
     const raw = data && data.error && (data.error.message || data.error);
@@ -541,24 +564,31 @@ async function callYupiOnce(apiKey, model, label, instructions, userText, image)
 }
 // Gateway kadang membalas 429/5xx sesaat (Qwen Bos 16 Des 2026:
 // "Kuota server habis" lalu "Server AI sedang sibuk" padahal kredit
-// masih banyak). Coba ulang beberapa kali dengan jeda sebelum menyerah.
-async function callYupi(apiKey, model, label, instructions, userText, image) {
+// masih banyak). Coba ulang dengan jeda sebelum menyerah, tapi dalam
+// anggaran total +-45 detik: 4 percobaan tanpa batas waktu membuat
+// panel timeout duluan (Qwen panel 17 Des 2026) dan Bos mengira
+// server tidak menjawab, padahal percobaan masih berjalan.
+async function callYupi(apiKey, model, label, instructions, userText, image, maxTokens) {
   let lastErr;
-  for (let attempt = 0; attempt < 4; attempt++) {
+  const deadline = Date.now() + 45000;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const remaining = deadline - Date.now();
+    if (remaining < 4000) break;
     try {
-      return await callYupiOnce(apiKey, model, label, instructions, userText, image);
+      return await callYupiOnce(apiKey, model, label, instructions, userText, image,
+        maxTokens, Math.min(22000, remaining));
     } catch (e) {
       lastErr = e;
       const st = e && e.status;
-      const transient = st === 429 || st === 500 || st === 502 || st === 503 || st === 504 ||
+      const transient = (e && e.transient) || st === 429 || st === 500 || st === 502 || st === 503 || st === 504 ||
         /tidak mengembalikan jawaban/i.test(String((e && e.message) || ''));
-      if (!transient || attempt === 3) throw e;
-      await new Promise((resolve) => setTimeout(resolve, 1200 * (attempt + 1)));
+      if (!transient || attempt === 2) throw e;
+      await new Promise((resolve) => setTimeout(resolve, 700 * (attempt + 1)));
     }
   }
-  throw lastErr;
+  throw lastErr || new Error(label + ' tidak membalas (timeout).');
 }
-async function tryYupi(engine, instructions, userText, image) {
+async function tryYupi(engine, instructions, userText, image, maxTokens) {
   const cfg = YUPI_MODELS[engine];
   const key = process.env[cfg.env];
   if (!key) {
@@ -566,7 +596,7 @@ async function tryYupi(engine, instructions, userText, image) {
     err.status = 500;
     throw err;
   }
-  return callYupi(key, cfg.model, cfg.label, instructions, userText, image);
+  return callYupi(key, cfg.model, cfg.label, instructions, userText, image, maxTokens);
 }
 
 module.exports = async (req, res) => {
@@ -667,13 +697,13 @@ module.exports = async (req, res) => {
       text = await tryGroq(instructions, userText, body.image || null);
       fallback = body.image && body.image.data ? 'groq-vision' : 'groq';
     } else if (YUPI_MODELS[engine]) {
-      text = await tryYupi(engine, instructions, userText, body.image || null);
+      text = await tryYupi(engine, instructions, userText, body.image || null, body.maxTokens);
     } else if (engine === 'kie') {
       // GPT-6.2 Sol: key Yupi Bos dulu (kredit jalur lama habis);
       // jalur lama hanya cadangan bila key Yupi belum ada/gagal.
       if (process.env.YUPI_GPT_API_KEY) {
         try {
-          text = await tryYupi('yupi-gpt', instructions, userText, body.image || null);
+          text = await tryYupi('yupi-gpt', instructions, userText, body.image || null, body.maxTokens);
         } catch (e) {
           if (!process.env.KIE_API_KEY) throw e;
           text = await callKie(process.env.KIE_API_KEY, instructions, userText, body.image || null);
@@ -752,3 +782,6 @@ module.exports = async (req, res) => {
     res.status(502).json({ ok: false, error: msg, rateKind: e.rateKind || undefined, retryAfterSec: e.retryAfterSec || undefined });
   }
 };
+// Model berbayar + gambar bisa butuh >10 detik; anggaran percobaan
+// di atas +-45 detik, jadi fungsi server diberi ruang 60 detik.
+module.exports.config = { maxDuration: 60 };
